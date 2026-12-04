@@ -1,0 +1,26 @@
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { Layout } from "@/components/layout/Layout";
+import { Landing } from "@/pages/Landing";
+import { Explore } from "@/pages/Explore";
+import { MyEquipment } from "@/pages/MyEquipment";
+import { Styleguide } from "@/pages/Styleguide";
+import { Kits } from "@/pages/Kits";
+import { CartProvider } from "@/hooks/useCart";
+
+export default function App() {
+  return (
+    <CartProvider>
+    <BrowserRouter>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route index element={<Landing />} />
+          <Route path="my-equipment" element={<MyEquipment />} />
+          <Route path="explore" element={<Explore />} />
+          <Route path="kits" element={<Kits />} />
+          <Route path="styleguide" element={<Styleguide />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+    </CartProvider>
+  );
+}

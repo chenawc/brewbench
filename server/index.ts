@@ -1,0 +1,94 @@
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { EquipmentType } from "../src/types/equipment.ts";
+import type { BrewFocus, Tier } from "../src/types/picks.ts";
+import type { Setup } from "../src/lib/compat/types.ts";
+import { channel3Configured } from "./providers/channel3.ts";
+import { searchCatalog } from "./catalog.ts";
+import { curated, getPicks } from "./picks.ts";
+import { getKits } from "./kits.ts";
+import type { KitStyle } from "../src/types/kits.ts";
+import { hasBuiltSite, serveStatic } from "./static.ts";
+
+/**
+ * Small API server. Keeps provider keys off the browser; Vite proxies /api here in development.
+ * In production (npm run build && npm start) it also serves the built site from dist/.
+ *   GET /api/catalog/search?brand=Breville&model=Barista%20Express&year=2021
+ *   POST /api/picks  { type, focus, tier, setup }   (setup = resolved specs of what the user owns)
+ *   POST /api/kits   { style, setup, ownedTypes, exclude }   (setup/ownedTypes include the cart)
+ */
+// Hosts like Railway assign PORT; API_PORT is the local-dev setting Vite's proxy also reads.
+const PORT = Number(process.env.PORT ?? process.env.API_PORT ?? 8787);
+const HOST = process.env.HOST ?? "0.0.0.0";
+const FOCUSES: BrewFocus[] = ["espresso", "filter", "both"];
+const TIERS: Tier[] = ["value", "mid", "premium"];
+
+/** Read a small JSON body (setups are a few KB at most). */
+async function readJson(req: IncomingMessage): Promise<any> {
+  let raw = "";
+  for await (const chunk of req) {
+    raw += chunk;
+    if (raw.length > 32_000) throw new Error("body too large");
+  }
+  return raw ? JSON.parse(raw) : undefined;
+}
+
+const send = (res: ServerResponse, status: number, body: unknown) => {
+  res.writeHead(status, { "Content-Type": "application/json" });
+  res.end(JSON.stringify(body));
+};
+
+createServer(async (req, res) => {
+  const url = new URL(req.url ?? "/", `http://${req.headers.host}`);
+  const q = url.searchParams;
+
+  try {
+    if (req.method === "GET" && url.pathname === "/api/catalog/search") {
+      const brand = (q.get("brand") ?? "").trim().slice(0, 80);
+      const model = (q.get("model") ?? "").trim().slice(0, 120);
+      const yearRaw = Number(q.get("year"));
+      const year = Number.isInteger(yearRaw) && yearRaw > 1900 ? yearRaw : undefined;
+      const typeRaw = q.get("type") as EquipmentType | null;
+      const type = typeRaw && /^[a-z-]{2,30}$/.test(typeRaw) ? typeRaw : undefined;
+      if (model.length < 2) return send(res, 400, { error: "model is required" });
+      return send(res, 200, await searchCatalog(brand, model, year, 6, type));
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/picks") {
+      const body = await readJson(req);
+      const type = body?.type as EquipmentType;
+      const focus = (body?.focus ?? "both") as BrewFocus;
+      const tier = (body?.tier ?? "mid") as Tier;
+      if (!curated[type] || !FOCUSES.includes(focus) || !TIERS.includes(tier)) {
+        return send(res, 400, { error: "invalid type, focus or tier" });
+      }
+      const setup = (body?.setup && typeof body.setup === "object" ? body.setup : {}) as Setup;
+      return send(res, 200, await getPicks(type, focus, tier, setup));
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/kits") {
+      const body = await readJson(req);
+      const style = (body?.style ?? "espresso") as KitStyle;
+      if (!FOCUSES.includes(style)) return send(res, 400, { error: "invalid style" });
+      const setup = (body?.setup && typeof body.setup === "object" ? body.setup : {}) as Setup;
+      const ownedTypes = (Array.isArray(body?.ownedTypes) ? body.ownedTypes : []).filter((t: unknown) => typeof t === "string" && t in curated) as EquipmentType[];
+      const exclude = (Array.isArray(body?.exclude) ? body.exclude : [])
+        .filter((e: unknown) => typeof e === "string" && e.length <= 120)
+        .slice(0, 50) as string[];
+      return send(res, 200, await getKits(style, setup, ownedTypes, exclude));
+    }
+
+    if (url.pathname === "/api/health") {
+      return send(res, 200, { ok: true, channel3: channel3Configured() ? "configured" : "missing CHANNEL3_API_KEY" });
+    }
+
+    if (!url.pathname.startsWith("/api/") && serveStatic(req, res, url.pathname)) return;
+
+    send(res, 404, { error: "not found" });
+  } catch (e) {
+    console.error(e);
+    send(res, 500, { error: "server error" });
+  }
+}).listen(PORT, HOST, () => {
+  const site = hasBuiltSite() ? " + site from dist/" : "";
+  console.log(`API${site} on http://localhost:${PORT}  (Channel3: ${channel3Configured() ? "on" : "off — set CHANNEL3_API_KEY"})`);
+});

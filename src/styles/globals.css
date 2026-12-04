@@ -1,0 +1,109 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+/* Expose tokens to Tailwind utilities: bg-cream, text-espresso, rounded-lg, etc. */
+@theme inline {
+  --color-cream: var(--color-cream);
+  --color-milk: var(--color-milk);
+  --color-oat: var(--color-oat);
+  --color-foam: var(--color-foam);
+  --color-espresso: var(--color-espresso);
+  --color-roast: var(--color-roast);
+  --color-crema: var(--color-crema);
+  --color-crema-deep: var(--color-crema-deep);
+  --color-sage: var(--color-sage);
+  --color-honey: var(--color-honey);
+  --color-berry: var(--color-berry);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-lift: var(--shadow-lift);
+
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "DM Sans", system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    background: var(--color-cream);
+    color: var(--color-espresso);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    background: var(--color-cream);
+    font-size: 16px;
+    line-height: 1.625;
+  }
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-variation-settings: "SOFT" 100;
+    letter-spacing: -0.01em;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-crema);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+}
+
+@layer components {
+  .container-page {
+    width: 100%;
+    max-width: 1200px;
+    margin-inline: auto;
+    padding-inline: 16px;
+  }
+  @media (min-width: 640px) {
+    .container-page { padding-inline: 24px; }
+  }
+  .eyebrow {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-roast);
+  }
+  .display {
+    font-size: clamp(40px, 6vw, 56px);
+    line-height: 1.07;
+  }
+  .num { font-variant-numeric: tabular-nums; font-weight: 600; }
+}
+
+/* Dual-thumb range: two stacked native inputs, only the thumbs take pointer events. */
+.range-dual input[type="range"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  appearance: none;
+  background: transparent;
+  pointer-events: none;
+}
+.range-dual input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  pointer-events: auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--color-milk);
+  border: 2px solid var(--color-crema);
+  box-shadow: var(--shadow-card);
+  cursor: grab;
+}
+.range-dual input[type="range"]::-moz-range-thumb {
+  pointer-events: auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--color-milk);
+  border: 2px solid var(--color-crema);
+  box-shadow: var(--shadow-card);
+  cursor: grab;
+}
