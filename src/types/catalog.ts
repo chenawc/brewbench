@@ -21,6 +21,12 @@ export interface CatalogProduct {
   /** Short feature bullets from the catalog. */
   features?: string[];
   rating?: { value: number; count: number };
+  /** false = out of stock at this seller; absent = unknown. */
+  available?: boolean;
+  /** Whether the seller ships to the shopper's country (see lib/market.ts); absent = the catalog doesn't say. */
+  shipsToBuyer?: boolean;
+  /** Cheapest shipping to the shopper's country when the catalog lists it (0 = free). */
+  shippingCost?: { amount: number; currency: string };
   /** "Refurbished", "Open box" or "Used" when the listing says so; absent = new. */
   condition?: string;
   /** 0–1 similarity to what the user typed. */

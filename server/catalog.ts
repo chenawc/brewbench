@@ -5,8 +5,9 @@ import { searchShopify } from "./providers/shopify.ts";
 import { channel3Configured, searchChannel3 } from "./providers/channel3.ts";
 import { dedupe, scoreMatch } from "./match.ts";
 import { createDiskCache } from "./diskCache.ts";
+import { MARKET } from "../src/lib/market.ts";
 
-export const CURRENCY = "USD";
+export const CURRENCY = MARKET.currency;
 const MIN_SCORE = 0.6; // below this, it's not "the same product"
 const TIMEOUT_MS = 20000; // includes time queued behind the rate-limit throttle
 // Prices change, but not by the minute: one lookup per product per day is plenty.
@@ -17,8 +18,8 @@ const cache = createDiskCache<CatalogSearchResponse>("server/.cache/catalog.json
  * With a type, listings priced too low to be that kind of equipment (parts, bad data) are dropped.
  */
 export async function searchCatalog(brand: string, model: string, year?: number, max = 6, type?: EquipmentType): Promise<CatalogSearchResponse> {
-  // v4: listings carry ratings, descriptions and extra photos.
-  const key = `v4|${brand}|${model}|${year ?? ""}|${max}${type ? `|${type}` : ""}`.toLowerCase(); // bump "v2" when matching rules change
+  // v5: listings carry stock, US shipping and shipping cost.
+  const key = `v5|${brand}|${model}|${year ?? ""}|${max}${type ? `|${type}` : ""}`.toLowerCase(); // bump "v2" when matching rules change
   const hit = cache.get(key);
   if (hit) return hit;
 

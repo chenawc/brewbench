@@ -4,7 +4,7 @@ import type { Kit, KitItem, KitStyle, KitsResponse } from "../src/types/kits.ts"
 import type { AccessorySpec, AnySpec, Setup } from "../src/lib/compat/types.ts";
 import { evaluate, isCompatible } from "../src/lib/compat/evaluate.ts";
 import { searchCatalog } from "./catalog.ts";
-import { curated, representative, specFor, type Curated } from "./picks.ts";
+import { bestOffer, curated, specFor, type Curated } from "./picks.ts";
 import { listingsFor } from "./listingCheck.ts";
 
 /**
@@ -133,7 +133,7 @@ async function fill(
 
   for (const { c, spec } of ranked.slice(0, 4)) {
     const { results } = await searchCatalog(c.brand, c.model, undefined, 8);
-    const product = representative(listingsFor(c.brand, c.model, type, results), type);
+    const product = bestOffer(listingsFor(c.brand, c.model, type, results), type);
     if (product?.price) return { type, role: role ? ROLE_LABEL[role] : TYPE_LABEL[type] ?? type, c, spec, product };
   }
   return undefined;

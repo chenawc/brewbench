@@ -6,7 +6,8 @@ import type { CatalogProduct } from "../src/types/catalog.ts";
 import type { AnySpec, Fit, Setup } from "../src/lib/compat/types.ts";
 import { accessories, brewers, findSpec, grinders, kettles, machines, scales, type SpecEntry } from "../src/lib/compat/specs.ts";
 import { evaluate, isCompatible, summarize } from "../src/lib/compat/evaluate.ts";
-import { CURRENCY, searchCatalog } from "./catalog.ts";
+import { searchCatalog } from "./catalog.ts";
+import { canBuyHere, looksForeign, totalPrice } from "../src/lib/market.ts";
 import { listingsFor } from "./listingCheck.ts";
 
 /**
@@ -167,20 +168,18 @@ export const curated: Partial<Record<EquipmentType, Curated[]>> = {
 };
 
 /**
- * Pick the listing that best represents the product: in our currency, with a photo,
- * and at the median price, so knockoffs and bundles at either extreme don't skew it.
+ * The listing a pick shows by default: the best price a US shopper can actually get (in stock, ships to
+ * them, price plus listed shipping). Preference order: new from a US store, then new from a store abroad
+ * that ships here (import duties, and electrical gear may be built for 230 V), then refurbished or open box.
  */
+export function bestOffer(all: CatalogProduct[], type: EquipmentType): CatalogProduct | undefined {
+  const ranked = buyable(all, type).sort((a, b) => totalPrice(a) - totalPrice(b));
+  return ranked.find((r) => !r.condition && !looksForeign(r)) ?? ranked.find((r) => !r.condition) ?? ranked[0];
+}
 
-export function representative(all: CatalogProduct[], type: EquipmentType): CatalogProduct | undefined {
-  // Prefer new stock; fall back to refurbished / open-box only when that's all there is.
-  const fresh = all.filter((r) => !r.condition);
-  const results = (fresh.length ? fresh : all).filter((r) => isPlausiblePrice(type, r.price));
-  const good = results.filter((r) => r.imageUrl && r.price?.currency === CURRENCY && r.matchScore >= 0.95);
-  if (good.length >= 3) {
-    const sorted = [...good].sort((a, b) => a.price!.amount - b.price!.amount);
-    return sorted[Math.floor((sorted.length - 1) / 2)];
-  }
-  return good[0] ?? results.find((r) => r.imageUrl && r.price?.currency === CURRENCY) ?? results.find((r) => r.imageUrl) ?? results[0];
+/** Listings a shopper can buy: sane price, priced in their currency, in stock, ships to them. */
+function buyable(all: CatalogProduct[], type: EquipmentType): CatalogProduct[] {
+  return all.filter((r) => r.price && isPlausiblePrice(type, r.price) && canBuyHere(r));
 }
 
 /**
@@ -196,26 +195,19 @@ export function combinedRating(all: CatalogProduct[], type: EquipmentType): Pick
 }
 
 /**
- * The retailers selling this exact product, one listing per retailer: USD prices cheapest first,
- * then other currencies (not converted). Text fields are dropped to keep responses small.
+ * The retailers a shopper can buy this exact product from, one listing per retailer and condition,
+ * cheapest delivered price first. Text fields are dropped to keep responses small.
  */
-export function offersFor(all: CatalogProduct[], type: EquipmentType, rep: CatalogProduct): CatalogProduct[] {
-  const ok = all.filter((r) => r.price && r.matchScore >= 0.9 && isPlausiblePrice(type, r.price));
-  if (!ok.some((r) => r.id === rep.id && r.source === rep.source)) ok.unshift(rep);
-  const bySeller = new Map<string, CatalogProduct>();
-  for (const r of ok) {
-    const seller = (r.seller ?? r.url ?? r.id).toLowerCase();
-    const prev = bySeller.get(seller);
-    if (!prev || (r.price!.currency === prev.price!.currency && r.price!.amount < prev.price!.amount)) bySeller.set(seller, r);
+export function offersFor(all: CatalogProduct[], type: EquipmentType): CatalogProduct[] {
+  const best = new Map<string, CatalogProduct>();
+  for (const r of buyable(all, type)) {
+    const key = `${(r.seller ?? r.url ?? r.id).toLowerCase()}|${r.condition ?? "new"}`;
+    const prev = best.get(key);
+    if (!prev || totalPrice(r) < totalPrice(prev)) best.set(key, r);
   }
-  return [...bySeller.values()]
+  return [...best.values()]
     .map(({ description: _d, features: _f, images: _i, ...lean }) => lean)
-    .sort(
-      (a, b) =>
-        Number(b.price!.currency === CURRENCY) - Number(a.price!.currency === CURRENCY) ||
-        a.price!.currency.localeCompare(b.price!.currency) ||
-        a.price!.amount - b.price!.amount,
-    );
+    .sort((a, b) => totalPrice(a) - totalPrice(b));
 }
 
 const tierOrder: Tier[] = ["value", "mid", "premium"];
@@ -283,14 +275,17 @@ export async function getPicks(type: EquipmentType, focus: BrewFocus, tier: Tier
       if (Object.values(providers).includes("error")) incomplete = true;
       // Only listings that really are this product (not parts, sibling models or rentals).
       const results = listingsFor(c.brand, c.model, type, raw);
-      const product = representative(results, type);
-      if (!product) return null;
+      const best = bestOffer(results, type);
+      if (!best) return null; // nobody it can be bought from
+      // Listings are all verified as this model, so borrow a photo if the cheapest one has none.
+      const imageUrl = best.imageUrl ?? results.find((r) => r.imageUrl)?.imageUrl;
       const verdict = verdicts[`${c.brand} ${c.model}`];
       if (!verdict) console.warn(`[picks] no verdict for ${c.brand} ${c.model}; add one to server/verdicts.ts`);
       const rating = combinedRating(results, type);
-      const offers = offersFor(results, type, product);
-      const lean = offers.find((o) => o.id === product.id && o.source === product.source) ?? product;
-      const pick: Pick = { brand: c.brand, model: c.model, tier: c.tier, why: c.why, product: lean, fit };
+      const offers = offersFor(results, type);
+      const lean = offers.find((o) => o.id === best.id && o.source === best.source) ?? best;
+      const product = imageUrl && !lean.imageUrl ? { ...lean, imageUrl } : lean;
+      const pick: Pick = { brand: c.brand, model: c.model, tier: c.tier, why: c.why, product, fit };
       if (offers.length > 1) pick.offers = offers;
       if (verdict) pick.verdict = verdict;
       if (rating) pick.rating = rating;

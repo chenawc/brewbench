@@ -14,7 +14,7 @@
  * If getPicks' ranking rules change, update `rankPicks` below to match.
  */
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { curated, specFor, combinedRating, type Curated } from "../server/picks.ts";
+import { curated, specFor, combinedRating, offersFor, type Curated } from "../server/picks.ts";
 import { listingsFor } from "../server/listingCheck.ts";
 import { evaluate, isCompatible } from "../src/lib/compat/evaluate.ts";
 import { allSpecs, findSpec } from "../src/lib/compat/specs.ts";
@@ -67,10 +67,11 @@ const cache: Record<string, { value: { results: CatalogProduct[] } }> = existsSy
   ? JSON.parse(readFileSync("server/.cache/catalog.json", "utf8"))
   : {};
 function catalogEvidence(c: { brand: string; model: string; type: EquipmentType }) {
-  const hit = cache[`v4|${c.brand}|${c.model}||8`.toLowerCase()];
+  const hit = cache[`v5|${c.brand}|${c.model}||8`.toLowerCase()];
   if (!hit) return { cached: false, listings: 0, rating: undefined };
   const mine = listingsFor(c.brand, c.model, c.type, hit.value.results);
-  return { cached: true, listings: mine.length, rating: combinedRating(mine, c.type) };
+  // Count only listings a US shopper can buy: that is what decides whether a pick is shown.
+  return { cached: true, listings: offersFor(mine, c.type).length, rating: combinedRating(mine, c.type) };
 }
 
 /** Mirror of getPicks' candidate ranking (server/picks.ts). */
@@ -203,8 +204,8 @@ out(`### Catalog availability of curated picks (from local cache)`);
 const avail = curatedList.map((c) => ({ c, ev: catalogEvidence(c) }));
 const notCached = avail.filter((a) => !a.ev.cached);
 const noListings = avail.filter((a) => a.ev.cached && a.ev.listings === 0);
-out(`- With genuine listings: ${avail.filter((a) => a.ev.listings > 0).length}/${curatedList.length}`);
-out(`- No genuine listings (never shown): ${noListings.map((a) => `${a.c.brand} ${a.c.model}`).join(", ") || "none"}`);
+out(`- With listings a US shopper can buy: ${avail.filter((a) => a.ev.listings > 0).length}/${curatedList.length}`);
+out(`- No listings a US shopper can buy (never shown): ${noListings.map((a) => `${a.c.brand} ${a.c.model}`).join(", ") || "none"}`);
 out(`- Not in cache yet (open Explore once to fill it): ${notCached.map((a) => `${a.c.brand} ${a.c.model}`).join(", ") || "none"}`);
 out();
 

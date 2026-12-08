@@ -3,26 +3,13 @@ import type { EquipmentType } from "../src/types/equipment.ts";
 import { allSpecs, findSpec, type SpecEntry } from "../src/lib/compat/specs.ts";
 import { detectType } from "../src/lib/detectType.ts";
 import { CURRENCY } from "./catalog.ts";
+import { compact, locate, same, siblingWord, tokens } from "../src/lib/sameProduct.ts";
 
 /**
  * Is a catalog listing really the curated product, or a part, a sibling model, a rental…?
  * The search score only says the brand and model words appear; these checks look closer.
  */
 
-const tokens = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .replace(/(\w)\+/g, "$1 plus ") // "Virtuoso+" → "virtuoso plus"; a lone "+ free gift" is not a variant
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean);
-const compact = (s: string) => tokens(s).join("");
-
-/** Words that make a sibling model when they sit inside or right after the model name ("Encore ESP Pro", "Classic Evo Pro"). */
-const VARIANT_AFTER = new Set(["pro", "plus", "mini", "max", "evo", "lite", "ultra", "esp", "signature", "s", "se", "duo", "twin", "neo", "impress"]);
-/** …or right before it ("Electric Atmos", "Mini Bambino"). */
-const VARIANT_BEFORE = new Set(["electric", "mini", "oracle"]);
 /** Phrases that make it a different product. */
 const OTHER_PRODUCT = [/single[- ]serve/];
 /** Words that mean it's for the product, not the product itself. */
@@ -44,37 +31,6 @@ export interface ListingCheck {
   condition?: string;
 }
 
-/** Same word, or a plain plural of a word ("scales", "baskets"). Not for codes: "C3s" is not a "C3". */
-const same = (w: string, m: string) => w === m || (/^\p{L}{4,}$/u.test(m) && (w === `${m}s` || w === `${m}es`));
-const MAX_GAP = 5;
-
-/** Find the model's words in order in the title (gaps allowed: "Ode Brew Grinder (Gen 2)"). */
-function locate(title: string[], model: string[]): { start: number; end: number; gaps: string[] } | undefined {
-  for (let s = 0; s < title.length; s++) {
-    if (!same(title[s], model[0])) continue;
-    let at = s;
-    const gaps: string[] = [];
-    let ok = true;
-    for (const m of model.slice(1)) {
-      let next = -1;
-      for (let j = at + 1; j <= Math.min(at + 1 + MAX_GAP, title.length - 1); j++) {
-        if (same(title[j], m)) {
-          next = j;
-          break;
-        }
-      }
-      if (next < 0) {
-        ok = false;
-        break;
-      }
-      gaps.push(...title.slice(at + 1, next));
-      at = next;
-    }
-    if (ok) return { start: s, end: at, gaps };
-  }
-  return undefined;
-}
-
 export function checkListing(brand: string, model: string, type: EquipmentType, p: CatalogProduct): ListingCheck {
   const text = `${p.title}`.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "");
   const words = tokens(p.title);
@@ -93,12 +49,9 @@ export function checkListing(brand: string, model: string, type: EquipmentType, 
   }
   if (!at) return { ok: false, reason: "model words not found in order" };
 
-  // 2. Sibling models: "Encore ESP" isn't an "Encore", "Stagg EKG Pro" isn't a "Stagg EKG".
-  const after = words[at.end + 1];
-  const before = words[at.start - 1];
-  // Also the title's last word: "Fellow Stagg EKG Electric Pour Over Kettle PRO".
-  const last = at.end < words.length - 1 ? words[words.length - 1] : undefined;
-  const variant = [...at.gaps, after, last].find((w) => w && VARIANT_AFTER.has(w) && !own.has(w)) ?? (before && VARIANT_BEFORE.has(before) && !own.has(before) ? before : undefined);
+  // 2. Sibling models: "Encore ESP" isn't an "Encore", "Mignon Specialita Smart" isn't a "Mignon Specialita".
+  //    Shared with the add-equipment dialog (src/lib/sameProduct.ts).
+  const variant = siblingWord(words, at, own, brand);
   if (variant) return { ok: false, reason: `variant "${variant}"` };
   if (OTHER_PRODUCT.some((re) => re.test(text))) return { ok: false, reason: "different product" };
 

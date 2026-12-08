@@ -12,7 +12,7 @@ import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { tierLabel } from "./tiers";
 import { FitBadge, FitDetails } from "./FitDetails";
-import { MerchantPicker } from "./MerchantPicker";
+import { MerchantPicker, shippingLabel } from "./MerchantPicker";
 import type { CatalogProduct } from "@/types/catalog";
 
 const tierTone: Record<Tier, string> = {
@@ -66,7 +66,12 @@ export function PickCard({ pick, n, icon, type, swapFor }: PickCardProps) {
         <p className="eyebrow">{pick.brand}</p>
         <div className="flex items-baseline justify-between gap-3">
           <h3 className="text-lg font-semibold leading-snug">{pick.model}</h3>
-          {p.price && <span className="num shrink-0">{formatPrice(p.price.amount, p.price.currency)}</span>}
+          {p.price && (
+            <span className="shrink-0 text-right">
+              <span className="num block">{formatPrice(p.price.amount, p.price.currency)}</span>
+              {shippingLabel(p) && <span className="block text-xs text-roast">{shippingLabel(p)}</span>}
+            </span>
+          )}
         </div>
         <Rating rating={pick.rating} />
         <p className="pt-1 text-sm">
