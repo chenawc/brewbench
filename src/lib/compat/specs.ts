@@ -200,7 +200,7 @@ export const kettles: SpecEntry<KettleSpec>[] = [
 export const accessories: SpecEntry<AccessorySpec>[] = [
   { id: "normcore-tamper", brand: "Normcore", model: "Tamper", aliases: ["normcoretamper"], spec: a({ role: "tamper", sizes: [51, 54, 58], variantBySize: { 51: "51 mm", 54: "53.3 mm", 58: "58.5 mm" } }) },
   { id: "normcore-wdt", brand: "Normcore", model: "WDT Tool", aliases: ["wdt"], spec: a({ role: "distribution" }) },
-  { id: "normcore-puck-screen", brand: "Normcore", model: "Puck Screen", aliases: ["puckscreen"], spec: a({ role: "puck-screen", sizes: [51, 54, 58], variantBySize: { 51: "51.5 mm", 54: "53.5 mm", 58: "58.5 mm" } }) },
+  { id: "normcore-puck-screen", brand: "Normcore", model: "Puck Screen", aliases: ["puckscreen"], spec: a({ role: "puck-screen", sizes: [51, 54, 58], variantBySize: { 51: "51 mm", 54: "53.3 mm", 58: "58.5 mm" } }) },
   { id: "normcore-dosing-funnel", brand: "Normcore", model: "Dosing Funnel", aliases: ["dosingfunnel"], spec: a({ role: "funnel", sizes: [54, 58], variantBySize: { 54: "54 mm", 58: "58 mm" } }) },
   { id: "vst-precision-basket", brand: "VST", model: "Precision Basket", aliases: ["vst"], spec: a({ role: "basket", sizes: [58], variantBySize: { 58: "18 g, 58 mm" } }) },
   { id: "ims-precision-basket", brand: "IMS", model: "Precision Basket", aliases: ["imsprecision", "imsbasket", "ims"], spec: a({ role: "basket", sizes: [54, 58], variantBySize: { 54: "54 mm (Breville)", 58: "18 g, 58 mm" } }) },

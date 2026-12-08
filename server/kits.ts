@@ -1,11 +1,12 @@
 import type { EquipmentType } from "../src/types/equipment.ts";
 import type { Tier } from "../src/types/picks.ts";
 import type { Kit, KitItem, KitStyle, KitsResponse } from "../src/types/kits.ts";
-import type { AccessorySpec, AnySpec, Setup } from "../src/lib/compat/types.ts";
+import type { AccessorySpec, AnySpec, Fit, Setup } from "../src/lib/compat/types.ts";
 import { evaluate, isCompatible } from "../src/lib/compat/evaluate.ts";
 import { searchCatalog } from "./catalog.ts";
 import { bestOffer, curated, specFor, type Curated } from "./picks.ts";
 import { listingsFor } from "./listingCheck.ts";
+import { withVariants } from "./variants.ts";
 
 /**
  * Recommended kits: complete sets of gear, built around what the user owns, at 3–5 budgets.
@@ -126,14 +127,15 @@ async function fill(
       if (!isCompatible(fit)) return null;
       const d = Math.abs(tierOrder.indexOf(c.tier) - t);
       if (d > 1 && type !== "accessory") return null; // stay near the kit's budget
-      return { c, spec, rank: fit.score - d * 15 };
+      return { c, spec, fit, rank: fit.score - d * 15 };
     })
-    .filter((x): x is { c: Curated; spec: AnySpec; rank: number } => x !== null)
+    .filter((x): x is { c: Curated; spec: AnySpec; fit: Fit; rank: number } => x !== null)
     .sort((a, b) => b.rank - a.rank);
 
-  for (const { c, spec } of ranked.slice(0, 4)) {
+  for (const { c, spec, fit } of ranked.slice(0, 4)) {
     const { results } = await searchCatalog(c.brand, c.model, undefined, 8);
-    const product = bestOffer(listingsFor(c.brand, c.model, type, results), type);
+    // The variant to order (e.g. the 53.3 mm tamper), from a store that sells it.
+    const product = bestOffer(await withVariants(listingsFor(c.brand, c.model, type, results), fit.want), type);
     if (product?.price) return { type, role: role ? ROLE_LABEL[role] : TYPE_LABEL[type] ?? type, c, spec, product };
   }
   return undefined;

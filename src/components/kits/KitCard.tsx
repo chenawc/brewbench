@@ -6,6 +6,7 @@ import { useCart } from "@/hooks/useCart";
 import { equipmentTypeById } from "@/data/equipmentTypes";
 import { ProductImage } from "@/components/equipment/ProductImage";
 import { FitBadge } from "@/components/explore/FitDetails";
+import { OrderOptions } from "@/components/explore/OrderOptions";
 import { buttonStyles } from "@/components/ui";
 import { formatPrice } from "@/lib/format";
 import { categoryColor, categoryOrder } from "@/lib/viz";
@@ -134,6 +135,8 @@ export function KitCard({ kit, highlight, onAdded }: { kit: Kit; highlight?: boo
                     {i.brand} {i.model}
                   </span>
                   <span className="block truncate text-xs text-roast">{i.why}</span>
+                  {/* The size to order (and other choices), not just in "Why these work together". */}
+                  <OrderOptions order={i.product.order} want={i.fit.want} className="mt-1.5" />
                 </span>
               </label>
               <div className="flex shrink-0 flex-col items-end gap-1">

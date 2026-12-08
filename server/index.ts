@@ -4,7 +4,8 @@ import type { BrewFocus, Tier } from "../src/types/picks.ts";
 import type { Setup } from "../src/lib/compat/types.ts";
 import { channel3Configured } from "./providers/channel3.ts";
 import { searchCatalog } from "./catalog.ts";
-import { curated, getPicks } from "./picks.ts";
+import { curated, getPicks, orderFor } from "./picks.ts";
+import type { Want } from "../src/lib/compat/types.ts";
 import { getKits } from "./kits.ts";
 import type { KitStyle } from "../src/types/kits.ts";
 import { hasBuiltSite, serveStatic } from "./static.ts";
@@ -75,6 +76,22 @@ createServer(async (req, res) => {
         .filter((e: unknown) => typeof e === "string" && e.length <= 120)
         .slice(0, 50) as string[];
       return send(res, 200, await getKits(style, setup, ownedTypes, exclude));
+    }
+
+    // The listing to order for one cart item, in the variant that fits (see orderFor).
+    if (req.method === "POST" && url.pathname === "/api/order") {
+      const body = await readJson(req);
+      const type = body?.type as EquipmentType;
+      const str = (v: unknown, max: number) => (typeof v === "string" && v.length <= max ? v : undefined);
+      const brand = str(body?.brand, 80);
+      const model = str(body?.model, 120);
+      if (!curated[type] || !brand || !model) return send(res, 400, { error: "invalid type, brand or model" });
+      const w = body?.want;
+      const units: Want["units"] = {};
+      for (const u of ["mm", "g", "oz"] as const) if (typeof w?.units?.[u] === "number" && Number.isFinite(w.units[u])) units[u] = w.units[u];
+      const want: Want | undefined = Object.keys(units).length ? { units, label: str(w?.label, 60) ?? "", why: str(w?.why, 120) ?? "" } : undefined;
+      const product = await orderFor(type, brand, model, want, str(body?.seller, 120));
+      return send(res, 200, { product: product ?? null });
     }
 
     if (url.pathname === "/api/health") {

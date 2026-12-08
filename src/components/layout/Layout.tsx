@@ -4,6 +4,7 @@ import { Header } from "./Header";
 import { Footer } from "./Footer";
 import { SideMenu } from "./SideMenu";
 import { CartDrawer } from "@/components/cart/CartDrawer";
+import { CartSizeSync } from "@/components/cart/CartSizeSync";
 
 export function Layout() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -14,6 +15,7 @@ export function Layout() {
       <Header menuOpen={menuOpen} onMenuClick={() => setMenuOpen(true)} />
       <SideMenu open={menuOpen} onClose={closeMenu} />
       <CartDrawer />
+      <CartSizeSync />
       <main className="flex-1">
         <Outlet />
       </main>

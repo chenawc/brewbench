@@ -1,3 +1,4 @@
+import { wantFromLabel } from "../variants.ts";
 import type {
   AccessorySpec,
   AnySpec,
@@ -9,6 +10,7 @@ import type {
   GrinderSpec,
   KettleSpec,
   MachineSpec,
+  Want,
   ScaleSpec,
   SetSummary,
   Setup,
@@ -419,7 +421,7 @@ function brewerChecks(b: BrewerSpec, s: Setup, focus: Focus, _splurges: string[]
 
 /* ---------------- Accessories ---------------- */
 
-function accessoryChecks(a: AccessorySpec, s: Setup, _focus: Focus, _splurges: string[], fit: { variant?: string }): Check[] {
+function accessoryChecks(a: AccessorySpec, s: Setup, _focus: Focus, _splurges: string[], fit: { variant?: string; want?: Want }): Check[] {
   const out: Check[] = [];
   const m = s.machine?.spec;
   const mName = s.machine?.name;
@@ -438,7 +440,9 @@ function accessoryChecks(a: AccessorySpec, s: Setup, _focus: Focus, _splurges: s
 
   if (m && a.sizes?.length) {
     if (a.sizes.includes(m.basketSize)) {
-      fit.variant = a.variantBySize?.[m.basketSize] ? `Order the ${a.variantBySize[m.basketSize]} size` : undefined;
+      const size = a.variantBySize?.[m.basketSize];
+      fit.variant = size ? `Order the ${size} size` : undefined;
+      fit.want = size ? wantFromLabel(size, `fits your ${m.basketSize} mm basket`) : undefined;
       out.push(
         sizeAssumed
           ? chk("size", "Basket size", true, "warn", `We assumed a ${m.basketSize} mm basket; check your machine before ordering.`)
@@ -493,6 +497,7 @@ function accessoryChecks(a: AccessorySpec, s: Setup, _focus: Focus, _splurges: s
           : chk("steam", "Steam wand", true, "pass", `For your ${mName}'s steam wand; a 12 oz (350 ml) size suits one or two drinks.`),
     );
     fit.variant ??= m.class === "entry" ? "12 oz suits this steam wand" : "12 oz for one drink, 20 oz for two";
+    fit.want ??= { units: { oz: 12 }, label: "12 oz (350 ml)", why: "suits one or two milk drinks" };
   }
 
   if (a.role === "filters") {
@@ -517,7 +522,7 @@ function accessoryChecks(a: AccessorySpec, s: Setup, _focus: Focus, _splurges: s
 /** Evaluate one candidate against the user's setup. */
 export function evaluate(spec: AnySpec, setup: Setup, focus: Focus): Fit {
   const splurges: string[] = [];
-  const extra: { variant?: string } = {};
+  const extra: { variant?: string; want?: Want } = {};
   const checks =
     spec.kind === "grinder"
       ? grinderChecks(spec, setup, focus, splurges)
@@ -543,7 +548,7 @@ export function evaluate(spec: AnySpec, setup: Setup, focus: Focus): Fit {
   // Show critical checks first, then warnings, then the rest.
   const rank = (c: Check) => (c.critical ? 0 : 2) + (c.status === "fail" || c.status === "warn" ? 0 : 1);
   checks.sort((a, b) => rank(a) - rank(b));
-  return { score, verdict, checks, variant: extra.variant, splurges };
+  return { score, verdict, checks, variant: extra.variant, want: extra.want, splurges };
 }
 
 export const isCompatible = (fit: Fit) => !fit.checks.some((c) => c.critical && c.status === "fail");

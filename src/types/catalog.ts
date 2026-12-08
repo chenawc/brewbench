@@ -31,6 +31,36 @@ export interface CatalogProduct {
   condition?: string;
   /** 0–1 similarity to what the user typed. */
   matchScore: number;
+  /** The store's options for this product, e.g. Size (51mm, 53.3mm, 58.5mm) and Color (Black, White). */
+  options?: ProductOption[];
+  /** The options of the variant that url, price and stock describe, e.g. Size 58.5mm, Color Black. */
+  selected?: OptionChoice[];
+  /**
+   * What to order, once we've matched the variant to the user's gear (see lib/variants.ts):
+   * one entry per option that matters, in the store's own words.
+   */
+  order?: OrderChoice[];
+}
+
+export interface ProductOption {
+  name: string;
+  values: string[];
+}
+
+export interface OptionChoice {
+  name: string;
+  label: string;
+}
+
+export interface OrderChoice extends OptionChoice {
+  /**
+   * fit: we chose it to fit the user's gear (why says how); set: the only sensible value, e.g. 120 V
+   * for the US; cosmetic: colour or finish, theirs to change on the store's page; open: it matters
+   * but we can't tell which they need, so they pick on the store's page (values lists the choices).
+   */
+  kind: "fit" | "set" | "cosmetic" | "open";
+  why?: string;
+  values?: string[];
 }
 
 export interface CatalogSearchResponse {

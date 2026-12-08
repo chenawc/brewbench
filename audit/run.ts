@@ -67,7 +67,7 @@ const cache: Record<string, { value: { results: CatalogProduct[] } }> = existsSy
   ? JSON.parse(readFileSync("server/.cache/catalog.json", "utf8"))
   : {};
 function catalogEvidence(c: { brand: string; model: string; type: EquipmentType }) {
-  const hit = cache[`v5|${c.brand}|${c.model}||8`.toLowerCase()];
+  const hit = cache[`v6|${c.brand}|${c.model}||8`.toLowerCase()];
   if (!hit) return { cached: false, listings: 0, rating: undefined };
   const mine = listingsFor(c.brand, c.model, c.type, hit.value.results);
   // Count only listings a US shopper can buy: that is what decides whether a pick is shown.

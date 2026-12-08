@@ -2,7 +2,8 @@ import type { CartItem } from "@/types/cart";
 import type { EquipmentItem } from "@/types/equipment";
 import { evaluate } from "./compat/evaluate.ts";
 import { lookupSpec } from "./compat/resolve.ts";
-import type { Check } from "./compat/types.ts";
+import type { Check, Want } from "./compat/types.ts";
+import { sizeIn } from "./variants.ts";
 import { recommend } from "./recommend.ts";
 
 export interface CartIssue {
@@ -39,4 +40,26 @@ export function checkCart(owned: EquipmentItem[], cart: CartItem[]): Record<stri
     if (issues.length) out[item.id] = issues;
   }
   return out;
+}
+
+/**
+ * The size each cart item should be ordered in, given what the user owns plus the rest of the cart
+ * (e.g. 53.3 mm for a tamper next to a 54 mm machine). Re-worked whenever gear or cart changes, so
+ * swapping a 54 mm machine for a 58 mm one changes what the tamper should be.
+ */
+export function cartWants(owned: EquipmentItem[], cart: CartItem[]): Record<string, Want | undefined> {
+  const out: Record<string, Want | undefined> = {};
+  for (const item of cart) {
+    const spec = lookupSpec(item.type, item.brand, item.model, item.product.title);
+    if (!spec) continue;
+    const rec = recommend(owned, cart.filter((c) => c.id !== item.id));
+    out[item.id] = evaluate(spec, rec.setup, rec.focus).want;
+  }
+  return out;
+}
+
+/** Does the stored listing already point at the size wanted (or say to pick it on the store's page)? */
+export function sizeIsCurrent(product: CartItem["product"], want?: Want): boolean {
+  if (!want) return true;
+  return !!product.order?.some((o) => o.label === want.label || ((o.kind === "fit" || o.kind === "set") && sizeIn(o.label, want) === "match"));
 }

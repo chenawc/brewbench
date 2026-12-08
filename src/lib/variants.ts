@@ -1,0 +1,128 @@
+/**
+ * Which of a store's variants to order. Many products come in sizes (a tamper in 51, 53.3 or 58.5 mm),
+ * capacities (a 12 or 20 oz pitcher) or voltages, plus colours. The compatibility rules say what fits
+ * the user's gear (Fit.want); this file matches that to the store's own option names, so kit cards,
+ * pick cards and the cart can say exactly what to order and link straight to that variant.
+ *
+ * Shared by the server (choosing the variant to link) and the browser (showing it). Relative imports only.
+ */
+import type { CatalogProduct, OptionChoice, OrderChoice, ProductOption } from "../types/catalog.ts";
+import type { Want } from "./compat/types.ts";
+
+type Unit = keyof Want["units"];
+type Found = Partial<Record<Unit, number[]>>;
+
+const UNIT_RE = /(\d+(?:[.,]\d+)?)\s*-?\s*(mm|millimet(?:er|re)s?|grams?|gr|g|fl\.?\s?oz|oz|ml|cl)(?![a-z])/gi;
+
+/**
+ * Numbers with units in a label: "53.3mm (Breville)" → { mm: [53.3] }; "600ml" → { oz: [20.3] }.
+ * Millimetres only count in the range of basket sizes, so "1.7 mm thick" or "0.25 mm needles" don't.
+ * A bare number counts when the option's name gives the unit ("Size (mm)": "58.5").
+ */
+export function unitsIn(text: string, bareUnit?: Unit): Found {
+  const out: Found = {};
+  const add = (u: Unit, n: number) => {
+    if (u === "mm" && (n < 30 || n > 80)) return;
+    (out[u] ??= []).push(n);
+  };
+  let any = false;
+  for (const m of text.matchAll(UNIT_RE)) {
+    any = true;
+    const n = Number(m[1].replace(",", "."));
+    const u = m[2].toLowerCase();
+    if (u.startsWith("m") && u !== "ml") add("mm", n);
+    else if (u.startsWith("g")) add("g", n);
+    else if (u.endsWith("oz")) add("oz", n);
+    else if (u === "ml") add("oz", n / 29.5735);
+    else if (u === "cl") add("oz", (n * 10) / 29.5735);
+  }
+  if (!any && bareUnit) for (const m of text.matchAll(/\d+(?:[.,]\d+)?/g)) add(bareUnit, Number(m[0].replace(",", ".")));
+  return out;
+}
+
+/** A Want from how the spec names the size: "18 g, 58 mm" → { g: 18, mm: 58 }. */
+export function wantFromLabel(label: string, why: string): Want {
+  const found = unitsIn(label);
+  const units: Want["units"] = {};
+  for (const u of Object.keys(found) as Unit[]) units[u] = found[u]![0];
+  return { units, label, why };
+}
+
+const close = (u: Unit, a: number, b: number) => (u === "mm" ? Math.abs(a - b) < 0.05 : u === "g" ? Math.abs(a - b) < 0.6 : Math.abs(a - b) / b < 0.08);
+
+/** Does this text name the wanted size ("match"), a different one ("other"), or no size at all ("silent")? */
+export function sizeIn(text: string, want: Want, bareUnit?: Unit): "match" | "other" | "silent" {
+  const found = unitsIn(text, bareUnit);
+  const asked = (Object.keys(want.units) as Unit[]).filter((u) => found[u]?.length);
+  if (!asked.length) return "silent";
+  return asked.every((u) => found[u]!.some((n) => close(u, n, want.units[u]!))) ? "match" : "other";
+}
+
+const COSMETIC = /colou?r|finish|material|style|design|handle|pattern|wood|edition|look/i;
+// …but not burrs or the grinding mechanism, which change how it grinds.
+const FUNCTIONAL = /burr|mechanism|grind/i;
+const POWER_NAME = /volt|plug|power|electric/i;
+const POWER_VALUE = /\b\d{3}\s?v\b|\bvolt|\bplug\b/i;
+const US_POWER = /\b1[12]\d\s?v\b|\b110\b|\b120\b|\bus\b|\busa\b|north america|nema/i;
+const bareUnitOf = (name: string): Unit | undefined => (/\bmm\b/i.test(name) ? "mm" : /\boz\b/i.test(name) ? "oz" : /\bg(rams?)?\b/i.test(name) ? "g" : undefined);
+
+export interface OrderPlan {
+  /** false: this seller doesn't sell the size the user needs (drop the listing). */
+  ok: boolean;
+  /** Options we chose on purpose (fit or set), to ask the store for that exact variant. */
+  select: OptionChoice[];
+  /** What to show: one line per option that matters. */
+  order: OrderChoice[];
+  /** The listing's linked variant isn't the one we chose: fetch the right one. */
+  refetch: boolean;
+}
+
+/**
+ * Plan what to order from one listing, given what fits (want) and the shopper's country rules.
+ * Options with one value, and Shopify's placeholder "Title", are ignored.
+ */
+export function planOrder(p: Pick<CatalogProduct, "title" | "options" | "selected">, want?: Want): OrderPlan {
+  const order: OrderChoice[] = [];
+  const select: OptionChoice[] = [];
+  let sized = false;
+  const current = (name: string) => p.selected?.find((s) => s.name === name)?.label;
+
+  for (const o of (p.options ?? []).filter((o: ProductOption) => o.values.length > 1 && !/^title$/i.test(o.name))) {
+    const now = current(o.name) ?? o.values[0];
+    const bare = bareUnitOf(o.name);
+    const sizes = want ? o.values.map((v) => sizeIn(v, want, bare)) : [];
+    if (want && sizes.some((r) => r !== "silent")) {
+      sized = true;
+      const fits = o.values.filter((_, n) => sizes[n] === "match");
+      if (!fits.length) return { ok: false, select: [], order: [], refetch: false };
+      const label = fits.includes(now) ? now : fits[0];
+      select.push({ name: o.name, label });
+      order.push({ name: o.name, label, kind: "fit", why: want.why });
+    } else if ((POWER_NAME.test(o.name) || o.values.some((v) => POWER_VALUE.test(v))) && o.values.some((v) => US_POWER.test(v))) {
+      const label = US_POWER.test(now) ? now : o.values.find((v) => US_POWER.test(v))!;
+      select.push({ name: o.name, label });
+      order.push({ name: o.name, label, kind: "set", why: "for US outlets" });
+    } else if (COSMETIC.test(o.name) && !FUNCTIONAL.test(o.name)) {
+      order.push({ name: o.name, label: now, kind: "cosmetic", values: o.values });
+    } else {
+      order.push({ name: o.name, label: now, kind: "open", values: o.values });
+    }
+  }
+
+  if (want && !sized) {
+    // No size option: a one-size listing. Its title must not name a different size
+    // ("58mm Dosing Funnel" for a 54 mm machine); otherwise say which size to choose.
+    const t = sizeIn(p.title, want);
+    if (t === "other") return { ok: false, select: [], order: [], refetch: false };
+    order.unshift({ name: "Size", label: want.label, kind: t === "match" ? "fit" : "open", why: want.why });
+  }
+  const refetch = select.some((s) => current(s.name) !== s.label);
+  return { ok: true, select, order, refetch };
+}
+
+/** "Size 53.3mm · Color Black": the choices worth showing next to a product name. */
+export function orderSummary(order?: OrderChoice[]): string | undefined {
+  const shown = order?.filter((o) => o.kind !== "open" || !o.values);
+  if (!shown?.length) return undefined;
+  return shown.map((o) => `${o.name} ${o.label}`).join(" · ");
+}

@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 import { tierLabel } from "./tiers";
 import { FitBadge, FitDetails } from "./FitDetails";
 import { MerchantPicker, shippingLabel } from "./MerchantPicker";
+import { OrderOptions } from "./OrderOptions";
 import type { CatalogProduct } from "@/types/catalog";
 
 const tierTone: Record<Tier, string> = {
@@ -74,6 +75,7 @@ export function PickCard({ pick, n, icon, type, swapFor }: PickCardProps) {
           )}
         </div>
         <Rating rating={pick.rating} />
+        <OrderOptions order={p.order} want={pick.fit.want} className="pt-1" />
         <p className="pt-1 text-sm">
           <span className="font-medium text-espresso">Our take: </span>
           <span className="text-roast">{pick.verdict ?? pick.why}</span>

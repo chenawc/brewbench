@@ -2,15 +2,23 @@ import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, ArrowUpRight, Check, ShoppingBag, Trash2, X } from "lucide-react";
 import { useCart } from "@/hooks/useCart";
+import type { CartItem } from "@/types/cart";
 import { useEquipment } from "@/hooks/useEquipment";
-import { checkCart } from "@/lib/cartCheck";
+import { cartWants, checkCart, sizeIsCurrent } from "@/lib/cartCheck";
 import { recommend } from "@/lib/recommend";
 import { equipmentTypeById } from "@/data/equipmentTypes";
 import { ProductImage } from "@/components/equipment/ProductImage";
 import { BudgetDonut } from "@/components/viz";
+import { OrderOptions } from "@/components/explore/OrderOptions";
 import { buttonStyles } from "@/components/ui";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/cn";
+
+/** "Buy this size at NORMCOREWARES" when the link goes straight to the variant that fits. */
+function buyLabel(p: CartItem["product"], current: boolean): string {
+  const exact = current && p.order?.some((o) => o.kind === "fit" || o.kind === "set");
+  return `Buy ${exact ? "this size " : ""}${p.seller ? `at ${p.seller}` : "from seller"}`;
+}
 
 /** Right-hand drawer to review the cart: items, compatibility issues, setup check, spend and subtotal. */
 export function CartDrawer() {
@@ -33,6 +41,7 @@ export function CartDrawer() {
   }, [open, setOpen]);
 
   const issues = checkCart(owned, items);
+  const wants = cartWants(owned, items);
   const rec = recommend(owned, items);
   const essentials = rec.sets.filter((s) => s.essential);
   const missing = essentials.filter((s) => !s.filled && !(s.type === "accessory" && s.inCart.length));
@@ -144,6 +153,8 @@ export function CartDrawer() {
                             {i.product.price ? <span className="num text-espresso">{formatPrice(i.product.price.amount, i.product.price.currency)}</span> : "Price at seller"}
                             {i.product.seller && <> · {i.product.seller}</>}
                           </p>
+                          {/* While a stale size is being fixed (or if no store has it), say which size to choose. */}
+                          <OrderOptions order={sizeIsCurrent(i.product, wants[i.id]) ? i.product.order : undefined} want={wants[i.id]} className="mt-1.5" />
                         </div>
                         <button
                           type="button"
@@ -171,7 +182,7 @@ export function CartDrawer() {
                           rel="noopener noreferrer"
                           className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-crema hover:text-crema-deep"
                         >
-                          Buy {i.product.seller ? `at ${i.product.seller}` : "from seller"} <ArrowUpRight size={14} aria-hidden />
+                          {buyLabel(i.product, sizeIsCurrent(i.product, wants[i.id]))} <ArrowUpRight size={14} aria-hidden />
                         </a>
                       )}
                     </li>

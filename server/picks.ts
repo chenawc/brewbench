@@ -3,12 +3,13 @@ import { isPlausiblePrice } from "../src/lib/plausible.ts";
 import type { BrewFocus, Pick, PickRating, PicksResponse, Tier } from "../src/types/picks.ts";
 import { verdicts } from "./verdicts.ts";
 import type { CatalogProduct } from "../src/types/catalog.ts";
-import type { AnySpec, Fit, Setup } from "../src/lib/compat/types.ts";
+import type { AnySpec, Fit, Setup, Want } from "../src/lib/compat/types.ts";
 import { accessories, brewers, findSpec, grinders, kettles, machines, scales, type SpecEntry } from "../src/lib/compat/specs.ts";
 import { evaluate, isCompatible, summarize } from "../src/lib/compat/evaluate.ts";
 import { searchCatalog } from "./catalog.ts";
 import { canBuyHere, looksForeign, totalPrice } from "../src/lib/market.ts";
 import { listingsFor } from "./listingCheck.ts";
+import { withVariants } from "./variants.ts";
 
 /**
  * Curated, well-regarded models per equipment type. Each is looked up live in Shopify / Channel3
@@ -274,7 +275,8 @@ export async function getPicks(type: EquipmentType, focus: BrewFocus, tier: Tier
       const { results: raw, providers } = await searchCatalog(c.brand, c.model, undefined, 8);
       if (Object.values(providers).includes("error")) incomplete = true;
       // Only listings that really are this product (not parts, sibling models or rentals).
-      const results = listingsFor(c.brand, c.model, type, raw);
+      // Each pointed at the variant to order (the size that fits), dropping stores without it.
+      const results = await withVariants(listingsFor(c.brand, c.model, type, raw), fit.want);
       const best = bestOffer(results, type);
       if (!best) return null; // nobody it can be bought from
       // Listings are all verified as this model, so borrow a photo if the cheapest one has none.
@@ -297,4 +299,19 @@ export async function getPicks(type: EquipmentType, focus: BrewFocus, tier: Tier
   const body: PicksResponse = { type, focus, tier, picks, summary: { ...summarize(type, setup, focus), excluded } };
   if (picks.length && !incomplete) cache.set(key, { at: Date.now(), body });
   return body;
+}
+
+/**
+ * The listing to order for one model, pointed at the variant that fits (want): from the same seller
+ * when it sells that variant, else the best offer. Used by the cart to fix sizes when the user's gear
+ * changes, or for items added before sizes were tracked. Undefined when nobody sells that variant.
+ */
+export async function orderFor(type: EquipmentType, brand: string, model: string, want: Want | undefined, seller?: string): Promise<CatalogProduct | undefined> {
+  const { results } = await searchCatalog(brand, model, undefined, 8);
+  const listings = await withVariants(listingsFor(brand, model, type, results), want);
+  const offers = offersFor(listings, type);
+  const same = seller ? offers.find((o) => o.seller === seller && !o.condition) : undefined;
+  const pick = same ?? bestOffer(listings, type);
+  if (!pick) return undefined;
+  return offers.find((o) => o.id === pick.id && o.url === pick.url) ?? pick;
 }

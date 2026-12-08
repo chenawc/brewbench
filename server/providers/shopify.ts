@@ -1,4 +1,4 @@
-import type { CatalogProduct } from "../../src/types/catalog.ts";
+import type { CatalogProduct, OptionChoice, ProductOption } from "../../src/types/catalog.ts";
 import { createThrottle, RateLimitError } from "../throttle.ts";
 import { MARKET } from "../../src/lib/market.ts";
 
@@ -25,8 +25,13 @@ interface ShopifyProduct {
   metadata?: { top_features?: string[] };
   media?: Array<{ type: string; url: string }>;
   price_range?: { min?: { amount: number; currency: string } };
+  /** The product's options and their values (Size: 51mm, 58.5mm…). */
+  options?: Array<{ name?: string; values?: Array<{ label?: string }> }>;
   variants?: Array<{
+    id?: string;
     url?: string;
+    /** This variant's choice for each option. */
+    options?: Array<{ name?: string; label?: string }>;
     seller?: { name?: string };
     price?: Money;
     availability?: { available?: boolean };
@@ -43,8 +48,35 @@ interface Money {
 
 const major = (m: Money) => ({ amount: m.amount / 100, currency: m.currency });
 
+type Variant = NonNullable<ShopifyProduct["variants"]>[number];
+
+function productOptions(p: ShopifyProduct): ProductOption[] | undefined {
+  const out = (p.options ?? [])
+    .map((o) => ({ name: o.name ?? "", values: (o.values ?? []).map((v) => v.label ?? "").filter(Boolean) }))
+    .filter((o) => o.name && o.values.length);
+  return out.length ? out : undefined;
+}
+
+function variantOptions(v: Variant | undefined): OptionChoice[] | undefined {
+  const out = (v?.options ?? []).filter((o) => o.name && o.label).map((o) => ({ name: o.name!, label: o.label! }));
+  return out.length ? out : undefined;
+}
+
+/** The listing fields that describe one variant: link, price, stock, shipping, options. */
+function variantFields(v: Variant | undefined, fallback?: Money) {
+  const price = v?.price ?? fallback;
+  return {
+    price: price ? major(price) : undefined,
+    url: v?.url,
+    seller: v?.seller?.name,
+    ...(v?.availability?.available === false ? { available: false } : {}),
+    ...shipping(v),
+    selected: variantOptions(v),
+  };
+}
+
 /** Whether the store ships to the buyer's country, and the cheapest option, when the catalog says. */
-function shipping(v: NonNullable<ShopifyProduct["variants"]>[number] | undefined): Pick<CatalogProduct, "shipsToBuyer" | "shippingCost"> {
+function shipping(v: Variant | undefined): Pick<CatalogProduct, "shipsToBuyer" | "shippingCost"> {
   const methods = v?.fulfillment?.methods;
   if (!Array.isArray(methods)) return {}; // unknown: many big retailers don't publish this
   const ship = methods.filter((m) => m.type === "shipping" && m.availability?.available !== false);
@@ -86,24 +118,59 @@ async function searchShopifyOnce(query: string, signal: AbortSignal): Promise<Om
 
   return products.map((p) => {
     const v = p.variants?.[0];
-    // The variant's own price matches its URL; the product's range is the fallback.
-    const price = v?.price ?? p.price_range?.min;
     return {
       source: "shopify" as const,
       id: p.id,
       title: p.title,
       imageUrl: p.media?.find((m) => m.type === "image")?.url,
-      price: price ? major(price) : undefined,
-      url: v?.url,
-      seller: v?.seller?.name,
-      ...(v?.availability?.available === false ? { available: false } : {}),
-      ...shipping(v),
+      // The variant's own price matches its URL; the product's range is the fallback.
+      ...variantFields(v, p.price_range?.min),
+      options: productOptions(p),
       images: p.media?.filter((m) => m.type === "image").slice(1, 5).map((m) => m.url),
       description: plainText(p.description?.plain),
       features: p.metadata?.top_features?.slice(0, 5),
       rating: p.rating?.value && p.rating.count ? { value: p.rating.value, count: p.rating.count } : undefined,
     };
   });
+}
+
+/** One variant of a product, as the listing fields that change with it. */
+export type VariantFields = ReturnType<typeof variantFields>;
+
+/**
+ * The variant with these options (Size 53.3mm…), from the store that sells this product: its own
+ * link, price, stock and shipping. Undefined when the store has no such variant.
+ */
+export function getShopifyVariant(productId: string, select: OptionChoice[], signal: AbortSignal): Promise<VariantFields | undefined> {
+  return throttle(() => getVariantOnce(productId, select, signal));
+}
+
+async function getVariantOnce(productId: string, select: OptionChoice[], signal: AbortSignal): Promise<VariantFields | undefined> {
+  const res = await fetch(ENDPOINT, {
+    method: "POST",
+    signal,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: {
+        name: "get_product",
+        arguments: {
+          meta: { "ucp-agent": { profile: PROFILE } },
+          catalog: { id: productId, selected: select, context: { address_country: MARKET.country } },
+        },
+      },
+    }),
+  });
+  if (res.status === 429) throw new RateLimitError(Number(res.headers.get("retry-after")) * 1000 || 0);
+  if (!res.ok) throw new Error(`Shopify product ${res.status}`);
+  const json = await res.json();
+  if (json.error) throw new Error(`Shopify product: ${json.error.message ?? "error"}`);
+  const variants: Variant[] = json.result?.structuredContent?.product?.variants ?? [];
+  // Only a variant that really carries every chosen option counts.
+  const v = variants.find((v) => select.every((s) => v.options?.some((o) => o.name === s.name && o.label === s.label)));
+  return v ? variantFields(v) : undefined;
 }
 
 /** Catalog descriptions arrive as HTML; keep readable text, capped so stored items stay small. */

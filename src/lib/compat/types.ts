@@ -154,8 +154,20 @@ export interface Fit {
   checks: Check[];
   /** e.g. "Order the 58.5 mm size". */
   variant?: string;
+  /** The same, for picking the store's variant: which size to choose and why (see lib/variants.ts). */
+  want?: Want;
   /** Non-critical extras this pick brings, e.g. "Stepless adjustment". */
   splurges: string[];
+}
+
+/** Which of a product's store variants fits: the numbers its name must carry, by unit. */
+export interface Want {
+  /** e.g. { mm: 53.3 } for a tamper, { mm: 58, g: 18 } for a basket, { oz: 12 } for a pitcher. */
+  units: Partial<Record<"mm" | "g" | "oz", number>>;
+  /** How we say it: "53.3 mm". */
+  label: string;
+  /** Why this one: "fits your 54 mm basket". */
+  why: string;
 }
 
 export interface Dimension {
