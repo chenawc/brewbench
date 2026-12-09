@@ -423,7 +423,7 @@ function brewerChecks(b: BrewerSpec, s: Setup, focus: Focus, _splurges: string[]
 
 /* ---------------- Accessories ---------------- */
 
-function accessoryChecks(a: AccessorySpec, s: Setup, _focus: Focus, _splurges: string[], fit: { variant?: string; want?: Want }): Check[] {
+function accessoryChecks(a: AccessorySpec, s: Setup, focus: Focus, _splurges: string[], fit: { variant?: string; want?: Want }): Check[] {
   const out: Check[] = [];
   const m = s.machine?.spec;
   const mName = s.machine?.name;
@@ -431,7 +431,23 @@ function accessoryChecks(a: AccessorySpec, s: Setup, _focus: Focus, _splurges: s
   const espressoOnly = ["tamper", "distribution", "puck-screen", "funnel", "basket", "portafilter", "pitcher"].includes(a.role);
 
   if (espressoOnly && !m) {
-    out.push(chk("needs-machine", "Espresso machine", true, "fail", "For espresso machines."));
+    // Filter only: espresso tools don't apply. Espresso (or both) with no machine added yet: still
+    // worth showing, but we can't check the size, so say how to choose it.
+    if (focus === "filter") {
+      out.push(chk("needs-machine", "Espresso machine", true, "fail", "For espresso machines."));
+    } else {
+      out.push(
+        chk(
+          "needs-machine",
+          "Espresso machine",
+          false,
+          "info",
+          a.sizes?.length
+            ? "Choose the size for your machine on the store's page: most take 58 mm, most Breville 54 mm. Add your machine and we'll pick it for you."
+            : "For espresso. Add your machine and we'll check it against it.",
+        ),
+      );
+    }
     return out;
   }
   // Bean-to-cup machines have no portafilter, so portafilter tools don't apply.

@@ -8,7 +8,7 @@ import { checkCart } from "@/lib/cartCheck";
 import type { EquipmentType } from "@/types/equipment";
 import { usePicks } from "@/hooks/usePicks";
 import { recommend } from "@/lib/recommend";
-import type { Tier } from "@/types/picks";
+import type { BrewFocus, Tier } from "@/types/picks";
 import { Button, buttonStyles } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { PickCard, PickCardSkeleton } from "./PickCard";
@@ -35,13 +35,16 @@ function NeedDot({ essential, onDark }: { essential: boolean; onDark?: boolean }
 }
 
 const focusLabel = { espresso: "espresso", filter: "filter coffee", both: "espresso and filter" } as const;
+const brewLabel = { espresso: "Espresso", filter: "Filter", both: "Both" } as const;
 
 /** Toggleable sets of real-product picks, one set per equipment type the user doesn't own yet. */
 export function PickSets() {
   const [items] = useEquipment();
   const cart = useCart();
+  // How they brew: inferred from their gear unless they pick it here.
+  const [focusChoice, setFocusChoice] = useState<BrewFocus | undefined>();
   // Recommendations reflect what they own plus what they plan to buy.
-  const rec = recommend(items, cart.items);
+  const rec = recommend(items, cart.items, focusChoice);
   const issues = checkCart(items, cart.items);
   // Track the selected set by type: adding to the cart can reorder or remove sets.
   const [selected, setSelected] = useState<EquipmentType | undefined>();
@@ -99,8 +102,8 @@ export function PickSets() {
                   and <span className="num">{cart.items.length}</span> in your cart
                 </>
               )}
-              : set up for <strong className="font-semibold">{focusLabel[rec.focus]}</strong>, so we're showing what
-              you don't have yet.
+              : {focusChoice && focusChoice !== rec.inferredFocus ? "showing picks for" : "set up for"}{" "}
+              <strong className="font-semibold">{focusLabel[rec.focus]}</strong>, so we're showing what you don't have yet.
             </>
           ) : (
             <>Add the gear you already own and these picks will fit your setup and budget.</>
@@ -118,6 +121,26 @@ export function PickSets() {
             </span>
           )}
           {rec.inBox && <span className="mt-1 block text-roast">In the box: {rec.inBox}</span>}
+          <span className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-roast">How do you brew?</span>
+            <span className="inline-flex rounded-full bg-cream p-1" role="radiogroup" aria-label="How you brew">
+              {(["espresso", "filter", "both"] as BrewFocus[]).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  role="radio"
+                  aria-checked={rec.focus === f}
+                  onClick={() => setFocusChoice(f)}
+                  className={cn(
+                    "h-8 rounded-full px-3 text-sm font-medium transition-colors",
+                    rec.focus === f ? "bg-espresso text-cream" : "text-roast hover:text-espresso",
+                  )}
+                >
+                  {brewLabel[f]}
+                </button>
+              ))}
+            </span>
+          </span>
         </p>
         <Link to="/my-equipment" className={cn(buttonStyles({ variant: "secondary" }), "h-10 shrink-0 text-sm")}>
           {items.length ? "Edit my equipment" : "Add my equipment"}

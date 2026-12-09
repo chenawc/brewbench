@@ -29,6 +29,8 @@ export interface PickSet {
 
 export interface Recommendation {
   focus: BrewFocus;
+  /** What their gear suggests, before any choice of theirs. */
+  inferredFocus: BrewFocus;
   tier: Tier;
   sets: PickSet[];
   ownedTypes: EquipmentType[];
@@ -211,7 +213,7 @@ const asItem = (c: CartItem): EquipmentItem => ({
  * Work out brew focus, budget tier and which pick sets to show from what the user owns
  * plus what's in their cart (the setup they're planning).
  */
-export function recommend(ownedItems: EquipmentItem[], cart: CartItem[] = []): Recommendation {
+export function recommend(ownedItems: EquipmentItem[], cart: CartItem[] = [], focusOverride?: BrewFocus): Recommendation {
   const cartItems = cart.map(asItem);
   const items = [...ownedItems, ...cartItems];
   const ownedTypes = new Set(ownedItems.map((i) => i.type));
@@ -220,7 +222,9 @@ export function recommend(ownedItems: EquipmentItem[], cart: CartItem[] = []): R
   const espresso = planned.has("espresso-machine");
   // A machine that also brews drip (e.g. Ninja Luxe Café) counts as filter gear too.
   const filter = planned.has("brewer") || planned.has("kettle") || !!setup.machine?.spec.alsoBrews;
-  const focus: BrewFocus = espresso && !filter ? "espresso" : filter && !espresso ? "filter" : "both";
+  const inferred: BrewFocus = espresso && !filter ? "espresso" : filter && !espresso ? "filter" : "both";
+  // The user can say how they brew (e.g. with nothing added yet); otherwise we infer it from their gear.
+  const focus: BrewFocus = focusOverride ?? inferred;
 
   // Tier: average of where each owned, priced product sits in its type's price band.
   const levels = ownedItems.flatMap((i) => {
@@ -260,5 +264,5 @@ export function recommend(ownedItems: EquipmentItem[], cart: CartItem[] = []): R
     })
     .sort((a, b) => Number(b.essential) - Number(a.essential)); // essentials first, otherwise keep ORDER
 
-  return { focus, tier, sets, ownedTypes: [...ownedTypes], setup, covered, inBox: inBoxNote(setup, sets), counts: { owned: ownedItems.length, cart: cart.length } };
+  return { focus, inferredFocus: inferred, tier, sets, ownedTypes: [...ownedTypes], setup, covered, inBox: inBoxNote(setup, sets), counts: { owned: ownedItems.length, cart: cart.length } };
 }
