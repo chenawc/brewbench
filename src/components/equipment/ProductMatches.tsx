@@ -7,6 +7,7 @@ import type { EquipmentType } from "@/types/equipment";
 import { groupListings, type ProductGroup } from "@/lib/catalogGroups";
 import { cn } from "@/lib/cn";
 import { ProductImage } from "./ProductImage";
+import { english } from "@/lib/english";
 
 export const sourceLabel: Record<CatalogProduct["source"], string> = { shopify: "Shopify", channel3: "Channel3" };
 
@@ -135,7 +136,7 @@ export function ProductMatches({ status, results, selected, onSelect, icon, cust
                     <span className="text-roast">{g.known.brand}</span> <span className="font-medium">{g.known.model}</span>
                   </span>
                 ) : (
-                  <span className="line-clamp-2 text-sm font-medium leading-snug">{g.rep.title}</span>
+                  <span className="line-clamp-2 text-sm font-medium leading-snug">{english(g.rep.title) ?? g.rep.title}</span>
                 )}
                 <span className="mt-0.5 block truncate text-xs text-roast">{soldBy(g)}</span>
               </span>

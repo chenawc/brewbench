@@ -8,6 +8,7 @@
  */
 import type { CatalogProduct, OptionChoice, OrderChoice, ProductOption } from "../types/catalog.ts";
 import type { Want } from "./compat/types.ts";
+import { english, optionName } from "./english.ts";
 
 type Unit = keyof Want["units"];
 type Found = Partial<Record<Unit, number[]>>;
@@ -89,7 +90,11 @@ export function planOrder(p: Pick<CatalogProduct, "title" | "options" | "selecte
 
   for (const o of (p.options ?? []).filter((o: ProductOption) => o.values.length > 1 && !/^title$/i.test(o.name))) {
     const now = current(o.name) ?? o.values[0];
-    const bare = bareUnitOf(o.name);
+    // What we show and test is English ("顏色 = 黑色" → "Color Black"); what we select is the store's own label.
+    const name = optionName(o.name, o.values);
+    const shown = (v: string) => english(v) ?? "";
+    const values = [...new Set(o.values.map(shown).filter(Boolean))];
+    const bare = bareUnitOf(name);
     const sizes = want ? o.values.map((v) => sizeIn(v, want, bare)) : [];
     if (want && sizes.some((r) => r !== "silent")) {
       sized = true;
@@ -97,15 +102,15 @@ export function planOrder(p: Pick<CatalogProduct, "title" | "options" | "selecte
       if (!fits.length) return { ok: false, select: [], order: [], refetch: false };
       const label = fits.includes(now) ? now : fits[0];
       select.push({ name: o.name, label });
-      order.push({ name: o.name, label, kind: "fit", why: want.why });
-    } else if ((POWER_NAME.test(o.name) || o.values.some((v) => POWER_VALUE.test(v))) && o.values.some((v) => US_POWER.test(v))) {
+      order.push({ name, label: shown(label) || want.label, kind: "fit", why: want.why });
+    } else if ((POWER_NAME.test(name) || o.values.some((v) => POWER_VALUE.test(v))) && o.values.some((v) => US_POWER.test(v))) {
       const label = US_POWER.test(now) ? now : o.values.find((v) => US_POWER.test(v))!;
       select.push({ name: o.name, label });
-      order.push({ name: o.name, label, kind: "set", why: "for US outlets" });
-    } else if (COSMETIC.test(o.name) && !FUNCTIONAL.test(o.name)) {
-      order.push({ name: o.name, label: now, kind: "cosmetic", values: o.values });
+      order.push({ name, label: shown(label) || "US plug", kind: "set", why: "for US outlets" });
+    } else if (COSMETIC.test(name) && !FUNCTIONAL.test(name)) {
+      order.push({ name, label: shown(now), kind: "cosmetic", values });
     } else {
-      order.push({ name: o.name, label: now, kind: "open", values: o.values });
+      order.push({ name, label: shown(now), kind: "open", values: values.length ? values : undefined });
     }
   }
 
@@ -124,5 +129,5 @@ export function planOrder(p: Pick<CatalogProduct, "title" | "options" | "selecte
 export function orderSummary(order?: OrderChoice[]): string | undefined {
   const shown = order?.filter((o) => o.kind !== "open" || !o.values);
   if (!shown?.length) return undefined;
-  return shown.map((o) => `${o.name} ${o.label}`).join(" · ");
+  return shown.map((o) => `${o.name} ${o.label}`.trim()).join(" · ");
 }

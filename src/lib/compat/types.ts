@@ -40,7 +40,13 @@ export interface MachineSpec {
   flowControl: boolean;
   /** compact trays need a small scale (≈ ≤ 110 mm wide). */
   dripTray: "compact" | "standard";
-  includedTamper: "none" | "plastic" | "metal";
+  /**
+   * The tamper in the box: plastic or metal when we know, "yes" when one comes but its material isn't
+   * confirmed, "built-in" when the machine tamps for you (Breville Oracle). See compat/included.ts.
+   */
+  includedTamper: "none" | "plastic" | "metal" | "yes" | "built-in";
+  /** Other accessories in the box, beyond the tamper (see Included). */
+  includes?: Included;
 }
 
 /** How fine and precise a grinder can go for espresso. */
@@ -59,6 +65,7 @@ export interface GrinderSpec {
   retention: "low" | "medium" | "high";
   power: "manual" | "home" | "heavy";
   heightCm: number;
+  includes?: Included;
 }
 
 export interface ScaleSpec {
@@ -86,6 +93,7 @@ export interface BrewerSpec {
   needsGooseneck: boolean;
   maxBrewMl: number;
   filter: FilterFit;
+  includes?: Included;
 }
 
 export interface KettleSpec {
@@ -94,6 +102,7 @@ export interface KettleSpec {
   tempControl: boolean;
   capacityMl: number;
   electric: boolean;
+  includes?: Included;
 }
 
 export interface AccessorySpec {
@@ -108,6 +117,15 @@ export interface AccessorySpec {
   /** Filter papers: which brewer they fit. */
   filterFit?: FilterFit;
 }
+
+export type AccessoryRole = AccessorySpec["role"];
+
+/**
+ * Accessories that come in the box with a product, by role. "basic" = it does the job, and a better
+ * one is a real upgrade (a stock tamper vs a calibrated one); "good" = as good as most add-ons
+ * (a stainless milk jug, a year of filter papers). Either way, buying one is optional.
+ */
+export type Included = Partial<Record<AccessoryRole, "basic" | "good">>;
 
 export type AnySpec = MachineSpec | GrinderSpec | ScaleSpec | BrewerSpec | KettleSpec | AccessorySpec;
 

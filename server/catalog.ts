@@ -18,8 +18,9 @@ const cache = createDiskCache<CatalogSearchResponse>("server/.cache/catalog.json
  * With a type, listings priced too low to be that kind of equipment (parts, bad data) are dropped.
  */
 export async function searchCatalog(brand: string, model: string, year?: number, max = 6, type?: EquipmentType): Promise<CatalogSearchResponse> {
+  // v7: store names in English (see src/lib/english.ts).
   // v6: listings carry the store's options (sizes, colours) and the linked variant's choices.
-  const key = `v6|${brand}|${model}|${year ?? ""}|${max}${type ? `|${type}` : ""}`.toLowerCase(); // bump "v2" when matching rules change
+  const key = `v7|${brand}|${model}|${year ?? ""}|${max}${type ? `|${type}` : ""}`.toLowerCase(); // bump "v2" when matching rules change
   const hit = cache.get(key);
   if (hit) return hit;
 

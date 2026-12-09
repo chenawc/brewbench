@@ -9,12 +9,16 @@ import type { Want } from "../src/lib/compat/types.ts";
 import { getKits } from "./kits.ts";
 import type { KitStyle } from "../src/types/kits.ts";
 import { hasBuiltSite, serveStatic } from "./static.ts";
+import { isAccessoryRole } from "../src/lib/accessoryRoles.ts";
+import { getInventory } from "./inventory.ts";
 
 /**
  * Small API server. Keeps provider keys off the browser; Vite proxies /api here in development.
  * In production (npm run build && npm start) it also serves the built site from dist/.
  *   GET /api/catalog/search?brand=Breville&model=Barista%20Express&year=2021
- *   POST /api/picks  { type, focus, tier, setup }   (setup = resolved specs of what the user owns)
+ *   POST /api/picks  { type, focus, tier, setup, role? }   (setup = resolved specs of what the user owns;
+ *                    role = one accessory type, e.g. "tamper", for type "accessory")
+ *   GET  /api/inventory?type=…[&refresh=1]   (debug: every pick with its spec and listings)
  *   POST /api/kits   { style, setup, ownedTypes, exclude }   (setup/ownedTypes include the cart)
  */
 // Hosts like Railway assign PORT; API_PORT is the local-dev setting Vite's proxy also reads.
@@ -54,6 +58,13 @@ createServer(async (req, res) => {
       return send(res, 200, await searchCatalog(brand, model, year, 6, type));
     }
 
+    // Debug only: everything we can recommend, with listings. Backs the unlinked /inventory page.
+    if (req.method === "GET" && url.pathname === "/api/inventory") {
+      const type = q.get("type") as EquipmentType;
+      if (!curated[type]) return send(res, 400, { error: "invalid type" });
+      return send(res, 200, await getInventory(type, q.get("refresh") === "1"));
+    }
+
     if (req.method === "POST" && url.pathname === "/api/picks") {
       const body = await readJson(req);
       const type = body?.type as EquipmentType;
@@ -63,7 +74,8 @@ createServer(async (req, res) => {
         return send(res, 400, { error: "invalid type, focus or tier" });
       }
       const setup = (body?.setup && typeof body.setup === "object" ? body.setup : {}) as Setup;
-      return send(res, 200, await getPicks(type, focus, tier, setup));
+      const role = type === "accessory" && isAccessoryRole(body?.role) ? body.role : undefined;
+      return send(res, 200, await getPicks(type, focus, tier, setup, role));
     }
 
     if (req.method === "POST" && url.pathname === "/api/kits") {

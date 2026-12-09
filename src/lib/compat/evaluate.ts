@@ -15,6 +15,7 @@ import type {
   SetSummary,
   Setup,
 } from "./types.ts";
+import { inTheBox, inTheBoxSentence, tamperNoun } from "./included.ts";
 
 /**
  * Compatibility rules between what the user owns and a candidate pick.
@@ -465,9 +466,11 @@ function accessoryChecks(a: AccessorySpec, s: Setup, _focus: Focus, _splurges: s
     out.push(
       m.basketType === "pressurized"
         ? chk("need", "Do you need it?", false, "info", "Pressurized baskets don't need a precise tamp; a nice upgrade, not essential.")
-        : m.includedTamper === "metal"
-          ? chk("need", "Do you need it?", false, "info", `Your ${mName} came with a metal tamper; this adds consistent, level pressure.`)
-          : chk("need", "Do you need it?", false, "pass", `Replaces the basic tamper that came with your ${mName}: level, repeatable pressure.`),
+        : m.includedTamper !== "none"
+          ? m.includedTamper === "built-in"
+            ? chk("need", "Do you need it?", false, "info", `Your ${mName} tamps for you, so you won't need one.`)
+            : chk("need", "Do you need it?", false, "info", `Your ${mName} came with a ${tamperNoun(m.includedTamper)}; this is an upgrade for level, repeatable pressure, not a must.`)
+          : chk("need", "Do you need it?", false, "pass", `Your ${mName} came without a tamper, so you'll need one.`),
     );
   }
 
@@ -512,6 +515,10 @@ function accessoryChecks(a: AccessorySpec, s: Setup, _focus: Focus, _splurges: s
             : chk("filter-fit", "Filter fit", true, "fail", `Doesn't fit your ${b.name}.`),
     );
   }
+
+  // Anything else that came in the box (a milk jug, filter papers) makes this an upgrade, not a must.
+  const box = a.role !== "tamper" ? inTheBox(s)[a.role] : undefined;
+  if (box) out.push(chk("in-box", "Do you need it?", false, "info", `Your ${box.by} came with a ${box.noun}; this is an upgrade, not a must.`));
 
   if (a.role === "storage") out.push(chk("universal", "Fit", false, "pass", "Works with any setup: keeps beans fresh for longer."));
   return out;
@@ -710,8 +717,10 @@ export function summarize(type: string, s: Setup, focus: Focus): Omit<SetSummary
       dims.push({ id: "mount", label: "Portafilter mount", critical: true, explanation: "Bottomless portafilters must fit your machine's group (e.g. E61), not just its diameter." });
       dims.push({ id: "need", label: "Pressurized vs single-wall", critical: false, explanation: m.spec.basketType === "pressurized" ? "Pressurized baskets don't need precise tamping or distribution, so those tools are optional." : "Single-wall baskets reward even distribution and level tamping." , assumed: assumedNote(m, "basket type") });
       dims.push({ id: "steam", label: "Steam wand", critical: true, explanation: "Milk pitchers only make sense with a steam wand." });
-      dims.push({ id: "included", label: "What came in the box", critical: false, explanation: `Your ${m.name} came with a ${m.spec.includedTamper === "none" ? "no" : m.spec.includedTamper} tamper, so a better one is ${m.spec.includedTamper === "metal" ? "optional" : "a worthwhile upgrade"}.` });
     }
+    const box = inTheBoxSentence(Object.values(inTheBox(s)));
+    if (box) dims.push({ id: "included", label: "What came in the box", critical: false, explanation: box });
+    else if (m?.spec.format === "portafilter" && m.spec.includedTamper === "none") dims.push({ id: "included", label: "What came in the box", critical: false, explanation: `Your ${m.name} came without a tamper, so you'll need one.` });
     if (superAuto) dims.push({ id: "no-portafilter", label: "No portafilter", critical: true, explanation: "Tampers, puck screens, baskets and portafilters need a portafilter machine, so they're left out." });
     if (s.brewer) dims.push({ id: "filter-fit", label: "Paper filter size", critical: true, explanation: `Filters must match your ${s.brewer.name}; others are excluded.`, assumed: assumedNote(s.brewer, "filter type") });
   }

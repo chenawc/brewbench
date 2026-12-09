@@ -7,6 +7,7 @@ import { searchCatalog } from "./catalog.ts";
 import { bestOffer, curated, specFor, type Curated } from "./picks.ts";
 import { listingsFor } from "./listingCheck.ts";
 import { withVariants } from "./variants.ts";
+import { inTheBox, listInBox, type InTheBox } from "../src/lib/compat/included.ts";
 
 /**
  * Recommended kits: complete sets of gear, built around what the user owns, at 3–5 budgets.
@@ -32,14 +33,16 @@ interface Recipe {
   extras: Role[];
   /** The point of this kit is a standalone grinder, so skip machines with one built in. */
   separateGrinder: boolean;
+  /** Fuller kits may replace basic accessories that came in the box (a stock tamper) with better ones. */
+  upgrades: boolean;
 }
 
 const RECIPES: Recipe[] = [
-  { id: "starter", name: "Starter", tagline: "Everything you need, nothing you don't.", base: "value", grinder: "value", extras: [], separateGrinder: false },
-  { id: "grinder-first", name: "Grinder-first", tagline: "Spend where it shows in the cup: a better grinder.", base: "value", grinder: "mid", extras: ["distribution"], separateGrinder: true },
-  { id: "sweet-spot", name: "Sweet spot", tagline: "Mid-range across the board, with the extras that help.", base: "mid", grinder: "mid", extras: ["distribution", "puck-screen", "pitcher", "storage"], separateGrinder: false },
-  { id: "enthusiast", name: "Enthusiast", tagline: "Prosumer gear and a precise grinder, with room to grow.", base: "mid", grinder: "premium", extras: ["distribution", "puck-screen", "pitcher", "funnel", "portafilter", "storage"], separateGrinder: true },
-  { id: "no-compromises", name: "No compromises", tagline: "Café-grade at home.", base: "premium", grinder: "premium", extras: ["distribution", "puck-screen", "pitcher", "funnel", "basket", "portafilter", "storage"], separateGrinder: true },
+  { id: "starter", name: "Starter", tagline: "Everything you need, nothing you don't.", base: "value", grinder: "value", extras: [], separateGrinder: false, upgrades: false },
+  { id: "grinder-first", name: "Grinder-first", tagline: "Spend where it shows in the cup: a better grinder.", base: "value", grinder: "mid", extras: ["distribution"], separateGrinder: true, upgrades: false },
+  { id: "sweet-spot", name: "Sweet spot", tagline: "Mid-range across the board, with the extras that help.", base: "mid", grinder: "mid", extras: ["distribution", "puck-screen", "pitcher", "storage"], separateGrinder: false, upgrades: false },
+  { id: "enthusiast", name: "Enthusiast", tagline: "Prosumer gear and a precise grinder, with room to grow.", base: "mid", grinder: "premium", extras: ["distribution", "puck-screen", "pitcher", "funnel", "portafilter", "storage"], separateGrinder: true, upgrades: true },
+  { id: "no-compromises", name: "No compromises", tagline: "Café-grade at home.", base: "premium", grinder: "premium", extras: ["distribution", "puck-screen", "pitcher", "funnel", "basket", "portafilter", "storage"], separateGrinder: true, upgrades: true },
 ];
 
 /** Names when the grinder is already covered, so grinder-led wording doesn't apply. */
@@ -184,17 +187,35 @@ async function buildKit(recipe: Recipe, style: KitStyle, setup: Setup, owned: Se
     await add("scale", recipe.base);
   }
 
-  // 5. Accessories: essentials first, then extras by budget.
+  // 5. Accessories: essentials first, then extras by budget. Anything that came in the box with the
+  // gear (a tamper, a milk jug, filter papers) is left out, except that fuller kits replace basic ones.
   const mach = current().machine?.spec;
+  const box = inTheBox(current());
+  const leftOut: InTheBox[] = [];
+  const wanted = (r: Role) => {
+    const inc = box[r];
+    if (!inc || (recipe.upgrades && inc.quality === "basic")) return true;
+    if (!leftOut.includes(inc)) leftOut.push(inc);
+    return false;
+  };
   const roles: Role[] = [];
   if (espresso && mach?.format === "portafilter") {
-    if (mach.basketType !== "pressurized" && mach.includedTamper !== "metal") roles.push("tamper");
-    else if (recipe.base !== "value") roles.push("tamper");
+    if (box.tamper) {
+      if (wanted("tamper")) roles.push("tamper");
+    } else if (mach.basketType !== "pressurized" || recipe.base !== "value") roles.push("tamper"); // none in the box
   }
   if (mach?.format === "super-automatic" && espresso) notes.push(`The ${current().machine!.name} is bean-to-cup, so no tamper or portafilter tools.`);
-  if (filter && current().brewer?.spec.method === "pour-over") roles.push("filters");
-  for (const r of recipe.extras) if (!roles.includes(r)) roles.push(r);
-  for (const r of roles) await add("accessory", r === "basket" || r === "portafilter" ? "mid" : "value", r);
+  if (filter && current().brewer?.spec.method === "pour-over" && wanted("filters")) roles.push("filters");
+  for (const r of recipe.extras) if (!roles.includes(r) && wanted(r)) roles.push(r);
+  for (const by of new Set(leftOut.map((i) => i.by))) {
+    const items = leftOut.filter((i) => i.by === by);
+    notes.push(`The ${by} comes with ${listInBox(items)}, so this kit leaves ${items.length > 1 ? "them" : "it"} out.`);
+  }
+  for (const r of roles) {
+    const ch = await add("accessory", r === "basket" || r === "portafilter" ? "mid" : "value", r);
+    const stock = box[r];
+    if (ch && stock) notes.push(`The ${ch.c.brand} ${ch.c.model} is an upgrade on the ${stock.noun} that comes with the ${stock.by}.`);
+  }
 
   if (!chosen.length) return null;
 

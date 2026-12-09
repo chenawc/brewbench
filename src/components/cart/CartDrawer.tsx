@@ -13,11 +13,13 @@ import { OrderOptions } from "@/components/explore/OrderOptions";
 import { buttonStyles } from "@/components/ui";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { sellerName } from "@/lib/english";
 
 /** "Buy this size at NORMCOREWARES" when the link goes straight to the variant that fits. */
 function buyLabel(p: CartItem["product"], current: boolean): string {
   const exact = current && p.order?.some((o) => o.kind === "fit" || o.kind === "set");
-  return `Buy ${exact ? "this size " : ""}${p.seller ? `at ${p.seller}` : "from seller"}`;
+  const seller = sellerName(p.seller, p.url);
+  return `Buy ${exact ? "this size " : ""}${seller ? `at ${seller}` : "from seller"}`;
 }
 
 /** Right-hand drawer to review the cart: items, compatibility issues, setup check, spend and subtotal. */
@@ -151,7 +153,7 @@ export function CartDrawer() {
                           </p>
                           <p className="mt-0.5 text-sm text-roast">
                             {i.product.price ? <span className="num text-espresso">{formatPrice(i.product.price.amount, i.product.price.currency)}</span> : "Price at seller"}
-                            {i.product.seller && <> · {i.product.seller}</>}
+                            {i.product.seller && <> · {sellerName(i.product.seller, i.product.url)}</>}
                           </p>
                           {/* While a stale size is being fixed (or if no store has it), say which size to choose. */}
                           <OrderOptions order={sizeIsCurrent(i.product, wants[i.id]) ? i.product.order : undefined} want={wants[i.id]} className="mt-1.5" />

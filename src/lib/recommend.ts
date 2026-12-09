@@ -3,6 +3,7 @@ import type { BrewFocus, Tier } from "@/types/picks";
 import { buildSetup } from "./compat/resolve.ts";
 import { isPlausiblePrice } from "./plausible.ts";
 import type { Setup } from "./compat/types.ts";
+import { cameWith, inTheBox, inTheBoxSentence } from "./compat/included.ts";
 import type { CartItem } from "@/types/cart";
 
 /** Types we make picks for (everything except "other"). */
@@ -35,6 +36,11 @@ export interface Recommendation {
   setup: Setup;
   /** Jobs already done by combination equipment the user owns or has in the cart. */
   covered: Covered[];
+  /**
+   * What came in the box with their gear and what that means for the picks below, e.g. "Your Gaggia
+   * Classic Pro came with a plastic tamper, so accessories are optional: a better tamper is an upgrade."
+   */
+  inBox?: string;
   /** Number of owned items and cart items considered. */
   counts: { owned: number; cart: number };
 }
@@ -143,7 +149,8 @@ function coverage(setup: Setup, filterGear: boolean): Covered[] {
  * Types the user's setup needs, using the specs of what they own (combination machines included):
  * - grinder: essential unless every way they brew already has one built in
  * - scale: essential for portafilter espresso and pour-over; optional for bean-to-cup and batch
- * - accessories: essential for single-wall portafilter espresso when only a basic tamper was included
+ * - accessories: essential for single-wall portafilter espresso when the machine came without a tamper
+ *   (anything that came in the box, a tamper or a milk jug, makes a better one optional)
  * - brewer: essential if they have filter gear but nothing to brew in (a drip-capable machine counts)
  * - kettle: essential for pour-over, optional when the brewer heats its own water
  * With nothing to brew with yet, only a grinder is essential until they choose a style.
@@ -161,7 +168,7 @@ function essentials(setup: Setup, espresso: boolean, filter: boolean, owned: Set
   if ((espresso && !espressoGrinderCovered) || (filter && !filterGrinderCovered)) need.add("grinder");
   if (espresso && portafilter) {
     need.add("scale");
-    if (m.basketType !== "pressurized" && m.includedTamper !== "metal") need.add("accessory");
+    if (m.basketType !== "pressurized" && m.includedTamper === "none") need.add("accessory");
   }
   if (filter) {
     if (!drip) need.add("brewer");
@@ -170,6 +177,24 @@ function essentials(setup: Setup, espresso: boolean, filter: boolean, owned: Set
   owned.forEach((t) => need.delete(t));
   return need;
 }
+
+/** The "in the box" line: why accessories are essential or optional, given what came with their gear. */
+function inBoxNote(setup: Setup, sets: PickSet[]): string | undefined {
+  const acc = sets.find((s) => s.type === "accessory");
+  const box = Object.values(inTheBox(setup));
+  if (!box.length) {
+    const m = setup.machine;
+    return acc?.essential && m?.spec.includedTamper === "none"
+      ? `${cameWithout(m.name)}, so accessories are essential: start with a tamper.`
+      : undefined;
+  }
+  if (box.every((i) => i.role === "filters")) return `${cameWith(box)}, so you won't need more filters for a while.`;
+  const better = box.length > 1 ? "better ones are upgrades, not musts" : `a better ${box[0].noun.replace(/^(plastic|metal) /, "")} is an upgrade, not a must`;
+  return acc && !acc.essential ? `${cameWith(box)}, so accessories are optional: ${better}.` : `${cameWith(box)}, so ${better}.`;
+}
+
+const cameWithout = (name: string) =>
+  name.endsWith(" (in your cart)") ? `The ${name.replace(/ \(in your cart\)$/, "")} in your cart comes without a tamper` : `Your ${name} came without a tamper`;
 
 /** Cart items as equipment, so the spec resolver treats them like owned gear. */
 const asItem = (c: CartItem): EquipmentItem => ({
@@ -219,9 +244,10 @@ export function recommend(ownedItems: EquipmentItem[], cart: CartItem[] = []): R
     .map((type) => {
       const inCart = cart.filter((c) => c.type === type);
       const cov = covered.find((c) => c.type === type);
+      const box = type === "accessory" ? inTheBoxSentence(Object.values(inTheBox(setup))) : undefined;
       const reason = cov
         ? `Your ${cov.by} ${cov.note}, so this is an optional upgrade.`
-        : reasonFor(type, focus, items);
+        : [reasonFor(type, focus, items), box].filter(Boolean).join(" ");
       return {
         type,
         title: TITLES[type],
@@ -234,5 +260,5 @@ export function recommend(ownedItems: EquipmentItem[], cart: CartItem[] = []): R
     })
     .sort((a, b) => Number(b.essential) - Number(a.essential)); // essentials first, otherwise keep ORDER
 
-  return { focus, tier, sets, ownedTypes: [...ownedTypes], setup, covered, counts: { owned: ownedItems.length, cart: cart.length } };
+  return { focus, tier, sets, ownedTypes: [...ownedTypes], setup, covered, inBox: inBoxNote(setup, sets), counts: { owned: ownedItems.length, cart: cart.length } };
 }

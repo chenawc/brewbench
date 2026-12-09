@@ -1,3 +1,4 @@
+import { sellerName } from "../../src/lib/english.ts";
 import type { CatalogProduct, OptionChoice, ProductOption } from "../../src/types/catalog.ts";
 import { createThrottle, RateLimitError } from "../throttle.ts";
 import { MARKET } from "../../src/lib/market.ts";
@@ -68,7 +69,7 @@ function variantFields(v: Variant | undefined, fallback?: Money) {
   return {
     price: price ? major(price) : undefined,
     url: v?.url,
-    seller: v?.seller?.name,
+    seller: sellerName(v?.seller?.name, v?.url), // "Coffee Stage 咖啡舞台" → "Coffee Stage"
     ...(v?.availability?.available === false ? { available: false } : {}),
     ...shipping(v),
     selected: variantOptions(v),

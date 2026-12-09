@@ -145,7 +145,7 @@ export function KitCard({ kit, highlight, onAdded }: { kit: Kit; highlight?: boo
                   <span className="rounded-full bg-sage/15 px-2 py-0.5 text-[11px] font-semibold text-[#4d6649] dark:text-sage">In cart</span>
                 ) : (
                   <span className="hidden sm:block">
-                    <FitBadge fit={i.fit} />
+                    <FitBadge fit={i.fit} reason />
                   </span>
                 )}
               </div>

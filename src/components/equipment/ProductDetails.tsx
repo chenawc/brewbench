@@ -5,6 +5,7 @@ import type { ProductGroup } from "@/lib/catalogGroups";
 import { cn } from "@/lib/cn";
 import { ProductImage } from "./ProductImage";
 import { specChips } from "./specChips";
+import { english } from "@/lib/english";
 
 const MAX_LISTINGS = 6;
 
@@ -40,7 +41,7 @@ export function ProductDetails({ group, icon }: { group: ProductGroup; icon: Luc
           <ProductImage
             key={photo}
             src={photo}
-            alt={known ? `${known.brand} ${known.model}` : rep.title}
+            alt={known ? `${known.brand} ${known.model}` : english(rep.title) ?? rep.title}
             fallbackIcon={icon}
             iconSize={32}
             className="aspect-square w-full max-w-[200px] rounded-md border border-foam"
@@ -117,7 +118,7 @@ export function ProductDetails({ group, icon }: { group: ProductGroup; icon: Luc
           {listings.slice(0, MAX_LISTINGS).map((l) => (
             <li key={`${l.source}:${l.id}`} className="flex items-start gap-3 px-3 py-2">
               <span className="min-w-0 flex-1">
-                <span className="block text-espresso">{l.title}</span>
+                <span className="block text-espresso">{english(l.title) ?? l.title}</span>
                 {l.seller && <span className="block text-xs text-roast">{l.seller}</span>}
               </span>
               {l.url && (

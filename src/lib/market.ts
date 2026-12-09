@@ -3,6 +3,8 @@
  * priced in US dollars. Change it here (and pass a country per request) when other countries are added.
  * Shared by the browser and the server, so relative imports only.
  */
+import { hasForeignScript } from "./english.ts";
+
 export const MARKET = { country: "US", currency: "USD" } as const;
 
 interface Money {
@@ -20,6 +22,7 @@ interface Listing {
 interface Seller {
   url?: string;
   seller?: string;
+  title?: string;
 }
 
 // Domain endings that mean "a store based outside the US". Generic endings (.com, .co, .shop, .io…) say nothing.
@@ -30,10 +33,11 @@ const FOREIGN_WORDS =
 
 /**
  * Does this store look like it's based outside the US? A country-code domain (.ca, .com.au, .co.uk) or a
- * country in the store's name. Shopify shows foreign stores in US dollars to US shoppers, so currency alone
+ * country in the store's name, or a listing written in Chinese, Japanese and the like. Shopify shows foreign stores in US dollars to US shoppers, so currency alone
  * doesn't tell.
  */
 export function looksForeign(p: Seller): boolean {
+  if (hasForeignScript(p.seller) || hasForeignScript(p.title)) return true; // e.g. a Hong Kong store's 磨豆機
   let host = "";
   try {
     host = p.url ? new URL(p.url).hostname.toLowerCase() : "";

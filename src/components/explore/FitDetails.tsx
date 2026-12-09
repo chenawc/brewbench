@@ -2,15 +2,52 @@ import { AlertTriangle, Check, Info, Ruler, Sparkles, X } from "lucide-react";
 import type { Check as CheckT, Fit } from "@/lib/compat/types";
 import { cn } from "@/lib/cn";
 
-const verdictStyle: Record<Fit["verdict"], { label: string; cls: string }> = {
-  great: { label: "Great fit", cls: "bg-sage/15 text-[#4d6649] dark:text-sage" },
-  good: { label: "Good fit", cls: "bg-oat text-espresso" },
-  caution: { label: "Works, with caveats", cls: "bg-honey/25 text-[#7a5a12] dark:text-honey" },
+/**
+ * Short, item-specific reasons it fits, keyed by check id: shown instead of a generic "Great fit",
+ * which every recommendation would earn (they're filtered and ranked for fit before you see them).
+ */
+const FIT_PHRASE: Record<string, string> = {
+  "tray-fit": "Fits your drip tray",
+  grinder: "Works with your grinder",
+  grind: "Works with your grinder",
+  kettle: "Works with your kettle",
+  "basket-precision": "Fine enough for your basket",
+  range: "Espresso and filter",
+  "filter-quality": "Even filter grinds",
+  spout: "Gooseneck pour",
+  capacity: "Holds a full brew",
+  response: "Quick enough for shots",
+  redundant: "No doubling up",
+  "combo-brewer": "Upgrades your brewer's grinder",
 };
 
-export function FitBadge({ fit }: { fit: Fit }) {
-  const v = verdictStyle[fit.verdict];
-  return <span className={cn("inline-flex rounded-full px-2.5 py-1 text-xs font-semibold", v.cls)}>{v.label}</span>;
+/** The one reason this item suits the shopper's gear, or undefined when nothing specific applies. */
+export function fitReason(fit: Fit): string | undefined {
+  if (fit.want?.why) return fit.want.why.charAt(0).toUpperCase() + fit.want.why.slice(1);
+  const hit = fit.checks.find((c) => c.critical && c.status === "pass" && FIT_PHRASE[c.id]);
+  return hit && FIT_PHRASE[hit.id];
+}
+
+/**
+ * The fit tag. A problem gets the "Works, with caveats" warning; otherwise, with `reason`, the
+ * specific reason it fits ("Fits your 54 mm basket"); otherwise nothing.
+ */
+export function FitBadge({ fit, reason = false }: { fit: Fit; reason?: boolean }) {
+  if (fit.verdict === "caution") {
+    const why = fit.checks.find((c) => c.status === "warn" || c.status === "fail");
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-honey/25 px-2.5 py-1 text-xs font-semibold text-[#7a5a12] dark:text-honey" title={why?.text}>
+        <AlertTriangle size={12} aria-hidden /> Works, with caveats
+      </span>
+    );
+  }
+  const text = reason ? fitReason(fit) : undefined;
+  if (!text) return null;
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-sage/15 px-2.5 py-1 text-xs font-medium text-[#4d6649] dark:text-sage">
+      <Check size={12} aria-hidden /> {text}
+    </span>
+  );
 }
 
 function CheckRow({ c }: { c: CheckT }) {

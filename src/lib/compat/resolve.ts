@@ -20,7 +20,7 @@ import type {
  * critical dimensions (non-pressurized 58 mm basket) so we never recommend something that won't work.
  */
 const DEFAULTS = {
-  machine: { kind: "espresso-machine", format: "portafilter", alsoBrews: false, basketType: "non-pressurized", basketSize: 58, portafilter: "other", builtInGrinder: false, steamWand: "manual", class: "entry", flowControl: false, dripTray: "standard", includedTamper: "plastic" } satisfies MachineSpec,
+  machine: { kind: "espresso-machine", format: "portafilter", alsoBrews: false, basketType: "non-pressurized", basketSize: 58, portafilter: "other", builtInGrinder: false, steamWand: "manual", class: "entry", flowControl: false, dripTray: "standard", includedTamper: "yes" } satisfies MachineSpec,
   grinder: { kind: "grinder", burr: "conical", burrMm: 40, adjustment: "stepped", espresso: "entry", filter: "ok", switchFriendly: true, singleDose: false, retention: "medium", power: "home", heightCm: 35 } satisfies GrinderSpec,
   scale: { kind: "scale", widthMm: 130, fastResponse: false, timer: true, autoTimer: false, waterResistant: false, bluetooth: false } satisfies ScaleSpec,
   brewer: { kind: "brewer", builtInGrinder: false, method: "pour-over", needsGooseneck: true, maxBrewMl: 500, filter: "unknown" } satisfies BrewerSpec,

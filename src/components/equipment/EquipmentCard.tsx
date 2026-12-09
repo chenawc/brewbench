@@ -8,6 +8,7 @@ import type { EquipmentItem } from "@/types/equipment";
 import { ProductImage } from "./ProductImage";
 import { sourceLabel } from "./ProductMatches";
 import { specChips } from "./specChips";
+import { english, sellerName } from "@/lib/english";
 
 const setupKey = { "espresso-machine": "machine", grinder: "grinder", scale: "scale", brewer: "brewer", kettle: "kettle" } as const;
 
@@ -27,7 +28,7 @@ export function EquipmentCard({ item, onRemove, onEdit }: { item: EquipmentItem;
       <div className="relative">
         <ProductImage
           src={p?.imageUrl}
-          alt={p?.title ?? `${item.brand} ${item.model}`}
+          alt={english(p?.title) ?? `${item.brand} ${item.model}`}
           fallbackIcon={icon}
           iconSize={40}
           className="aspect-[4/3] w-full rounded-md border border-foam"
@@ -61,7 +62,7 @@ export function EquipmentCard({ item, onRemove, onEdit }: { item: EquipmentItem;
           <p className="flex items-start gap-1.5 text-sm text-roast">
             <BadgeCheck size={16} className="mt-0.5 shrink-0 text-sage" aria-label="Matched product" />
             <span className="line-clamp-2" title={known ? `As listed: ${p.title}` : undefined}>
-              {known ? `Matched to ${known.brand} ${known.model}` : p.title}
+              {known ? `Matched to ${known.brand} ${known.model}` : english(p.title) ?? p.title}
             </span>
           </p>
         )}
@@ -109,7 +110,7 @@ export function EquipmentCard({ item, onRemove, onEdit }: { item: EquipmentItem;
           rel="noopener noreferrer"
           className="mx-2 mt-auto inline-flex items-center gap-1 self-start text-sm font-medium text-crema hover:text-crema-deep"
         >
-          View product{p.seller ? ` at ${p.seller}` : ""} via {sourceLabel[p.source]}
+          View product{p.seller ? ` at ${sellerName(p.seller, p.url)}` : ""} via {sourceLabel[p.source]}
           <ArrowUpRight size={16} aria-hidden />
         </a>
       )}

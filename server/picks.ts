@@ -3,7 +3,7 @@ import { isPlausiblePrice } from "../src/lib/plausible.ts";
 import type { BrewFocus, Pick, PickRating, PicksResponse, Tier } from "../src/types/picks.ts";
 import { verdicts } from "./verdicts.ts";
 import type { CatalogProduct } from "../src/types/catalog.ts";
-import type { AnySpec, Fit, Setup, Want } from "../src/lib/compat/types.ts";
+import type { AccessoryRole, AnySpec, Fit, Setup, Want } from "../src/lib/compat/types.ts";
 import { accessories, brewers, findSpec, grinders, kettles, machines, scales, type SpecEntry } from "../src/lib/compat/specs.ts";
 import { evaluate, isCompatible, summarize } from "../src/lib/compat/evaluate.ts";
 import { searchCatalog } from "./catalog.ts";
@@ -153,7 +153,10 @@ export const curated: Partial<Record<EquipmentType, Curated[]>> = {
   accessory: [
     { brand: "Normcore", model: "Tamper", tier: "value", focus: ESP, why: "A spring-loaded tamper gives even, repeatable pressure." },
     { brand: "Normcore", model: "WDT Tool", tier: "value", focus: ESP, why: "Breaks up clumps for more even shots. Small tool, big difference." },
-    { brand: "Rhino", model: "Milk Pitcher", tier: "value", focus: ESP, why: "A good pitcher makes latte art much easier." },
+    // Sold by US stores; the plain Rhino Milk Pitcher only turned up at stores abroad.
+    { brand: "Rhino", model: "Pro Milk Pitcher", tier: "value", focus: ESP, why: "A café-standard pitcher with a spout that makes latte art easier." },
+    { brand: "Normcore", model: "Milk Pitcher", tier: "mid", focus: ESP, why: "A sharp, precise spout for pouring latte art." },
+    { brand: "Fellow", model: "Eddy Steaming Pitcher", tier: "mid", focus: ESP, why: "Comfortable to hold while steaming, with a crisp pouring spout." },
     { brand: "Normcore", model: "Puck Screen", tier: "value", focus: ESP, why: "Spreads water evenly and keeps the group head clean." },
     { brand: "Normcore", model: "Dosing Funnel", tier: "value", focus: ESP, why: "No more grounds on the counter while you distribute." },
     { brand: "VST", model: "Precision Basket", tier: "mid", focus: ESP, why: "Precisely made holes for more even, sweeter shots." },
@@ -165,6 +168,35 @@ export const curated: Partial<Record<EquipmentType, Curated[]>> = {
     { brand: "Chemex", model: "Bonded Filters", tier: "value", focus: FIL, why: "Thick papers for the Chemex's famously clean cup." },
     // Added from the Dec 2026 audit.
     { brand: "IMS", model: "Precision Basket", tier: "mid", focus: ESP, why: "Precise, evenly sized holes for cleaner, more even extraction." },
+    // More choice per accessory type (Dec 2026).
+    { brand: "Apexstone", model: "Tamper", tier: "value", focus: ESP, why: "Spring-loaded and calibrated, so every tamp is level and even." },
+    { brand: "Espro", model: "Calibrated Tamper", tier: "mid", focus: ESP, why: "Clicks at 30 lb so you know you've tamped hard enough." },
+    { brand: "MHW-3Bomber", model: "Tamper", tier: "mid", focus: ESP, why: "Constant-pressure tamper that clicks when the tamp is right." },
+    { brand: "Force", model: "Tamper", tier: "premium", focus: ESP, why: "Spring-loaded café tamper that's level and identical every time." },
+    { brand: "MHW-3Bomber", model: "WDT Tool", tier: "value", focus: ESP, why: "Fine needles break up clumps; sits on its own stand." },
+    { brand: "IKAPE", model: "WDT Tool", tier: "value", focus: ESP, why: "Spins on a magnetic base, so stirring the grounds takes seconds." },
+    { brand: "Timemore", model: "WDT Tool", tier: "premium", focus: ESP, why: "Turns as you press, for even stirring with no technique to learn." },
+    { brand: "IKAPE", model: "Puck Screen", tier: "value", focus: ESP, why: "Thick mesh screen that spreads water evenly over the coffee." },
+    { brand: "MHW-3Bomber", model: "Puck Screen", tier: "value", focus: ESP, why: "Keeps the group head clean and the shot even." },
+    { brand: "IMS", model: "Puck Screen", tier: "mid", focus: ESP, why: "Made by the precision-basket maker for an even shower of water." },
+    { brand: "MHW-3Bomber", model: "Dosing Funnel", tier: "value", focus: ESP, why: "Magnetic funnel that stays put while you grind and stir." },
+    { brand: "IKAPE", model: "Dosing Funnel", tier: "value", focus: ESP, why: "Magnetic funnel that stops grounds spilling while you stir." },
+    { brand: "Motta", model: "Milk Pitcher", tier: "mid", focus: ESP, why: "Italian café pitcher with a tulip shape for smooth milk." },
+    { brand: "WPM", model: "Milk Pitcher", tier: "premium", focus: ESP, why: "Favoured by latte-art competitors for its precise spout." },
+    { brand: "Pesado", model: "Precision Basket", tier: "mid", focus: ESP, why: "Precision holes for even extraction, in a range of doses." },
+    { brand: "E&B Lab", model: "Basket", tier: "mid", focus: ESP, why: "Precision basket designed for clearer, more even shots." },
+    { brand: "IKAPE", model: "Precision Basket", tier: "value", focus: ESP, why: "A precision basket at an entry price." },
+    { brand: "IKAPE", model: "Bottomless Portafilter", tier: "value", focus: ESP, why: "See your extraction and spot channelling, for less." },
+    { brand: "ECM", model: "Bottomless Portafilter", tier: "mid", focus: ESP, why: "Solid E61 portafilter from a respected machine maker." },
+    { brand: "Rocket", model: "Bottomless Portafilter", tier: "mid", focus: ESP, why: "Heavy, well-made E61 portafilter." },
+    { brand: "Profitec", model: "Bottomless Portafilter", tier: "premium", focus: ESP, why: "Modular E61 portafilter with a swappable handle." },
+    { brand: "Breville", model: "Bottomless Portafilter", tier: "premium", focus: ESP, why: "Breville's own, made for its 54 mm machines." },
+    { brand: "MiiR", model: "Coffee Canister", tier: "mid", focus: ALL, why: "Airlock lid pushes out air to keep beans fresh." },
+    { brand: "CAFEC", model: "Abaca V60 Filters", tier: "value", focus: FIL, why: "Abaca-fibre papers that drain fast for a sweet, clean cup." },
+    { brand: "Hario", model: "V60 Tabbed Filters", tier: "value", focus: FIL, why: "Tabbed papers that are easy to separate and fold." },
+    { brand: "CAFEC", model: "T-90 Filters", tier: "value", focus: FIL, why: "Heat-treated papers that bring out sweetness." },
+    { brand: "Chemex", model: "Natural Filters", tier: "value", focus: FIL, why: "Unbleached Chemex papers for the same clean cup." },
+    { brand: "AeroPress", model: "Paper Filters", tier: "value", focus: FIL, why: "Paper refills made for your AeroPress." },
   ],
 };
 
@@ -240,14 +272,18 @@ export function specFor(type: EquipmentType, c: Curated): AnySpec | undefined {
  * 3. rank by fit, preferring their budget tier (one step up or down allowed),
  * 4. look the best ones up in Shopify / Channel3 for real photos, prices and links.
  */
-export async function getPicks(type: EquipmentType, focus: BrewFocus, tier: Tier, setup: Setup = {}): Promise<PicksResponse> {
-  const key = JSON.stringify([type, focus, tier, setup]);
+export async function getPicks(type: EquipmentType, focus: BrewFocus, tier: Tier, setup: Setup = {}, role?: AccessoryRole): Promise<PicksResponse> {
+  const key = JSON.stringify([type, focus, tier, setup, role]);
+  // One accessory type: show up to five, so there is real choice.
+  const perSet = role ? 5 : PER_SET;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.body;
 
   const t = tierOrder.indexOf(tier);
   const tierPenalty = (c: Curated) => {
     const d = tierOrder.indexOf(c.tier) - t;
+    // One accessory type has only a few picks: show them all, nudged toward the budget.
+    if (role) return Math.abs(d) * 5;
     return d === 0 ? 0 : d === 1 ? 12 : d === -1 ? 18 : Infinity; // never jump two budget levels
   };
 
@@ -256,6 +292,7 @@ export async function getPicks(type: EquipmentType, focus: BrewFocus, tier: Tier
   for (const c of (curated[type] ?? []).filter((c) => c.focus.includes(focus))) {
     const spec = specFor(type, c);
     if (!spec) continue;
+    if (role && (spec.kind !== "accessory" || spec.role !== role)) continue;
     const fit = evaluate(spec, setup, focus);
     if (!isCompatible(fit)) {
       const why = fit.checks.find((x) => x.critical && x.status === "fail");
@@ -271,7 +308,7 @@ export async function getPicks(type: EquipmentType, focus: BrewFocus, tier: Tier
   // Look up a few more than we need, since some may not be in the catalogs.
   let incomplete = false;
   const found = await Promise.all(
-    candidates.slice(0, PER_SET + 2).map(async ({ c, fit }) => {
+    candidates.slice(0, perSet + 2).map(async ({ c, fit }) => {
       const { results: raw, providers } = await searchCatalog(c.brand, c.model, undefined, 8);
       if (Object.values(providers).includes("error")) incomplete = true;
       // Only listings that really are this product (not parts, sibling models or rentals).
@@ -295,7 +332,7 @@ export async function getPicks(type: EquipmentType, focus: BrewFocus, tier: Tier
     }),
   );
 
-  const picks = found.filter((p): p is Pick => p !== null).slice(0, PER_SET);
+  const picks = found.filter((p): p is Pick => p !== null).slice(0, perSet);
   const body: PicksResponse = { type, focus, tier, picks, summary: { ...summarize(type, setup, focus), excluded } };
   if (picks.length && !incomplete) cache.set(key, { at: Date.now(), body });
   return body;

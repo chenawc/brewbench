@@ -17,6 +17,9 @@ import { MatchSummary } from "./MatchSummary";
 import { tierLabel, tiers } from "./tiers";
 import { ProductImage } from "@/components/equipment/ProductImage";
 import { formatPrice } from "@/lib/format";
+import { ACCESSORY_ROLES, availableRoles, defaultRole } from "@/lib/accessoryRoles";
+import { inTheBox } from "@/lib/compat/included";
+import type { AccessoryRole } from "@/lib/compat/types";
 
 /** Filled dot = essential, hollow ring = optional. */
 function NeedDot({ essential, onDark }: { essential: boolean; onDark?: boolean }) {
@@ -49,7 +52,13 @@ export function PickSets() {
   const index = Math.max(0, rec.sets.findIndex((s) => s.type === selected));
   const set = rec.sets[index];
   const [retry, setRetry] = useState(0);
-  const { status, data } = usePicks(set?.type, rec.focus, tier, set?.setup ?? rec.setup, retry);
+  // Accessories: one type at a time (tampers, or WDT tools…), so different tools aren't mixed together.
+  const [chosenRole, setChosenRole] = useState<AccessoryRole | undefined>();
+  const isAccessory = set?.type === "accessory";
+  const roles = isAccessory ? availableRoles(set.setup, rec.focus) : [];
+  const role = isAccessory ? (chosenRole && roles.includes(chosenRole) ? chosenRole : defaultRole(roles, set.setup)) : undefined;
+  const box = isAccessory ? inTheBox(set.setup) : {};
+  const { status, data } = usePicks(set?.type, rec.focus, tier, set?.setup ?? rec.setup, retry, role);
 
   const go = (i: number) => {
     const n = rec.sets.length;
@@ -108,6 +117,7 @@ export function PickSets() {
               .
             </span>
           )}
+          {rec.inBox && <span className="mt-1 block text-roast">In the box: {rec.inBox}</span>}
         </p>
         <Link to="/my-equipment" className={cn(buttonStyles({ variant: "secondary" }), "h-10 shrink-0 text-sm")}>
           {items.length ? "Edit my equipment" : "Add my equipment"}
@@ -198,27 +208,47 @@ export function PickSets() {
 
       {/* Panel */}
       <div id="pick-panel" role="tabpanel" aria-labelledby={`tab-${set.type}`} className="space-y-6">
+        {isAccessory && roles.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Which accessory are you looking for?</p>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Accessory">
+              {ACCESSORY_ROLES.filter((r) => roles.includes(r.role)).map((r) => {
+                const on = r.role === role;
+                return (
+                  <button
+                    key={r.role}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => setChosenRole(r.role)}
+                    className={cn(
+                      "h-9 rounded-full px-4 text-sm font-medium transition-colors duration-150",
+                      on ? "bg-espresso text-cream" : "bg-milk text-espresso shadow-card hover:bg-oat",
+                    )}
+                  >
+                    {r.label}
+                    {box[r.role] && <span className={cn("ml-1.5 text-xs font-normal", on ? "text-cream/70" : "text-roast")}>· in the box</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
-            <span
-              className={cn(
-                "mb-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold",
-                set.essential ? "bg-crema/12 text-crema-deep dark:text-crema" : "bg-oat text-roast",
-              )}
-            >
-              <NeedDot essential={set.essential} />
-              {set.essential ? "Essential" : "Optional"}
-            </span>
             {set.filled && (
-              <span className="mb-3 ml-2 inline-flex items-center gap-1.5 rounded-full bg-sage/15 px-2.5 py-1 text-xs font-semibold text-[#4d6649] dark:text-sage">
+              <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-sage/15 px-2.5 py-1 text-xs font-semibold text-[#4d6649] dark:text-sage">
                 <Check size={12} strokeWidth={3} aria-hidden /> Covered by your cart
               </span>
             )}
             <h2 id="picks-title" className="text-3xl">
-              {set.title} for you
+              {(isAccessory && ACCESSORY_ROLES.find((r) => r.role === role)?.plural) || set.title} for you
             </h2>
             <p className="mt-2 text-roast">{data?.summary.headline || set.reason}</p>
           </div>
+          {/* Accessories have a few picks per type, so they skip the budget filter. */}
+          {!isAccessory && (
           <div className="flex shrink-0 flex-col gap-1.5">
             <span className="text-xs font-medium text-roast">Budget</span>
             <div className="inline-flex self-start rounded-full bg-oat p-1" role="radiogroup" aria-label="Budget">
@@ -239,7 +269,9 @@ export function PickSets() {
               ))}
             </div>
           </div>
+          )}
         </div>
+
 
         {/* What's already in the cart for this set */}
         {set.inCart.length > 0 && (
@@ -293,7 +325,9 @@ export function PickSets() {
 
         {status === "done" && data && data.picks.length === 0 && (
           <p className="rounded-lg bg-oat px-6 py-12 text-center text-roast">
-            Nothing in our picks fits both your setup and this budget right now. Try another budget.
+            {isAccessory
+              ? "None of our picks of this kind fit your setup right now. Try another accessory."
+              : "Nothing in our picks fits both your setup and this budget right now. Try another budget."}
           </p>
         )}
 

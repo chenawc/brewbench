@@ -2,6 +2,7 @@ import { Palette, Ruler, TriangleAlert } from "lucide-react";
 import type { OrderChoice } from "@/types/catalog";
 import type { Want } from "@/lib/compat/types";
 import { cn } from "@/lib/cn";
+import { english, optionName } from "@/lib/english";
 
 /**
  * What to order from this listing: the size (or capacity, or voltage) that fits, in the store's own
@@ -14,7 +15,14 @@ import { cn } from "@/lib/cn";
  */
 export function OrderOptions({ order, want, className }: { order?: OrderChoice[]; want?: Want; className?: string }) {
   // Older cart items and non-Shopify listings have no `order`: fall back to the size the fit check asked for.
-  const lines: OrderChoice[] = order?.length ? order : want ? [{ name: "Size", label: want.label, kind: "open", why: want.why }] : [];
+  const raw: OrderChoice[] = order?.length ? order : want ? [{ name: "Size", label: want.label, kind: "open", why: want.why }] : [];
+  // Cart items saved before store text was translated may still carry it ("顏色 米白色").
+  const lines = raw.map((o) => ({
+    ...o,
+    name: optionName(o.name, o.values),
+    label: english(o.label) ?? "",
+    values: o.values && nonEmpty([...new Set(o.values.map((v) => english(v) ?? "").filter(Boolean))]),
+  }));
   if (!lines.length) return null;
   return (
     <ul className={cn("flex flex-wrap gap-1.5 text-xs", className)} aria-label="What to order">
@@ -26,6 +34,8 @@ export function OrderOptions({ order, want, className }: { order?: OrderChoice[]
     </ul>
   );
 }
+
+const nonEmpty = (a: string[]) => (a.length ? a : undefined);
 
 function Line({ o }: { o: OrderChoice }) {
   if (o.kind === "fit" || o.kind === "set")
@@ -55,7 +65,7 @@ function Line({ o }: { o: OrderChoice }) {
         </>
       ) : (
         <>
-          Choose the {o.label} {o.name.toLowerCase()} on the store's page
+          Choose the {[o.label, o.name.toLowerCase()].filter(Boolean).join(" ")} on the store's page
         </>
       )}
     </span>

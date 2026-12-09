@@ -3,6 +3,7 @@ import type { EquipmentType } from "@/types/equipment";
 import type { AnySpec } from "@/lib/compat/types";
 import { lookupEntry } from "@/lib/compat/resolve";
 import { siblingOf } from "@/lib/sameProduct";
+import { hasForeignScript } from "@/lib/english";
 
 /** Several merchants' listings of the same product, shown as one choice. */
 export interface ProductGroup {
@@ -37,7 +38,8 @@ export function groupListings(type: EquipmentType, typedBrand: string, results: 
   }
   const out = [...groups.values()];
   for (const g of out) {
-    g.rep = [...g.listings].sort((a, b) => Number(!!b.imageUrl) - Number(!!a.imageUrl) || b.matchScore - a.matchScore)[0];
+    // Prefer a listing written in English, then one with a photo, then the closest match.
+    g.rep = [...g.listings].sort((a, b) => Number(hasForeignScript(a.title)) - Number(hasForeignScript(b.title)) || Number(!!b.imageUrl) - Number(!!a.imageUrl) || b.matchScore - a.matchScore)[0];
     g.sellers = [...new Set(g.listings.map((l) => l.seller).filter((s): s is string => !!s))];
   }
   // Best match first; known models ahead of unknown listings on a tie.
