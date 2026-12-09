@@ -52,11 +52,14 @@ export function scoreMatch(p: Omit<CatalogProduct, "matchScore">, brand: string,
   return Math.max(0, Math.min(1, score));
 }
 
-/** Drop near-duplicates (same product sold by several shops), keeping the best-scored one. */
+/**
+ * Drop near-duplicates (the same listing twice), keeping the best-scored one. The same product from
+ * different stores is kept: each is an offer to compare.
+ */
 export function dedupe(products: CatalogProduct[]) {
   const seen = new Map<string, CatalogProduct>();
   for (const p of products) {
-    const key = norm(p.title).join(" ");
+    const key = `${norm(p.title).join(" ")}|${(p.domain ?? p.seller ?? "").toLowerCase()}`;
     const prev = seen.get(key);
     if (!prev || p.matchScore > prev.matchScore || (p.matchScore === prev.matchScore && !prev.imageUrl && p.imageUrl)) {
       seen.set(key, p);

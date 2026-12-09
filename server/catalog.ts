@@ -2,7 +2,7 @@ import type { CatalogProduct, CatalogSearchResponse } from "../src/types/catalog
 import type { EquipmentType } from "../src/types/equipment.ts";
 import { isPlausiblePrice } from "../src/lib/plausible.ts";
 import { searchShopify } from "./providers/shopify.ts";
-import { channel3Configured, searchChannel3 } from "./providers/channel3.ts";
+import { channel3Configured, channel3Listings, getChannel3Product, searchChannel3, type Channel3Product } from "./providers/channel3.ts";
 import { dedupe, scoreMatch } from "./match.ts";
 import { createDiskCache } from "./diskCache.ts";
 import { MARKET } from "../src/lib/market.ts";
@@ -10,41 +10,46 @@ import { MARKET } from "../src/lib/market.ts";
 export const CURRENCY = MARKET.currency;
 const MIN_SCORE = 0.6; // below this, it's not "the same product"
 const TIMEOUT_MS = 20000; // includes time queued behind the rate-limit throttle
-// Prices change, but not by the minute: one lookup per product per day is plenty.
-const cache = createDiskCache<CatalogSearchResponse>("server/.cache/catalog.json", 24 * 60 * 60 * 1000);
+const HOUR = 60 * 60 * 1000;
+
+type Listing = Omit<CatalogProduct, "matchScore">;
+
+// Shopify: prices change, but not by the minute, so one search per product per day.
+// v8: cached per provider, unscored (scoring happens on every call).
+const shopifyCache = createDiskCache<Listing[]>("server/.cache/shopify.json", 24 * HOUR);
+// Channel3: a search costs a credit, so remember which of its products are this model for a day…
+const channel3Search = createDiskCache<string[]>("server/.cache/channel3-search.json", 24 * HOUR);
+// …and refresh their offers (free) every few hours: Channel3's buy links and prices go stale.
+const channel3Products = createDiskCache<Channel3Product | null>("server/.cache/channel3-products.json", 3 * HOUR);
 
 /**
- * Search both catalogs for brand + model; returns scored, de-duplicated matches (best first).
- * With a type, listings priced too low to be that kind of equipment (parts, bad data) are dropped.
+ * Search both catalogs for brand + model; returns scored, de-duplicated matches (best first), one per
+ * store and product. With a type, listings priced too low to be that kind of equipment (parts, bad
+ * data) are dropped.
  */
 export async function searchCatalog(brand: string, model: string, year?: number, max = 6, type?: EquipmentType): Promise<CatalogSearchResponse> {
-  // v7: store names in English (see src/lib/english.ts).
-  // v6: listings carry the store's options (sizes, colours) and the linked variant's choices.
-  const key = `v7|${brand}|${model}|${year ?? ""}|${max}${type ? `|${type}` : ""}`.toLowerCase(); // bump "v2" when matching rules change
-  const hit = cache.get(key);
-  if (hit) return hit;
-
   const query = `${brand} ${model}`.trim();
   const signal = AbortSignal.timeout(TIMEOUT_MS);
-  const providers: CatalogSearchResponse["providers"] = { shopify: "ok", channel3: "ok" };
+  const providers: CatalogSearchResponse["providers"] = { shopify: "ok", channel3: channel3Configured() ? "ok" : "not-configured" };
+  const score = (p: Listing): CatalogProduct => ({ ...p, matchScore: scoreMatch(p, brand, model, year) });
 
   const [shopify, channel3] = await Promise.all([
-    searchShopify(query, signal).catch((e) => {
+    fromShopify(query, signal).catch((e) => {
       console.warn("[shopify]", e.message);
       providers.shopify = "error";
       return [];
     }),
-    channel3Configured()
-      ? searchChannel3(query, signal).catch((e) => {
+    providers.channel3 === "ok"
+      ? fromChannel3(query, signal, (p) => score(p).matchScore >= MIN_SCORE).catch((e) => {
           console.warn("[channel3]", e.message);
           providers.channel3 = "error";
           return [];
         })
-      : ((providers.channel3 = "not-configured"), []),
+      : [],
   ]);
 
   const scored: CatalogProduct[] = [...channel3, ...shopify]
-    .map((p) => ({ ...p, matchScore: scoreMatch(p, brand, model, year) }))
+    .map(score)
     .filter((p) => p.matchScore >= MIN_SCORE && (!type || isPlausiblePrice(type, p.price)));
 
   const results = dedupe(scored)
@@ -57,10 +62,44 @@ export async function searchCatalog(brand: string, model: string, year?: number,
         Number(!!b.price) - Number(!!a.price) ||
         a.title.length - b.title.length, // shorter title = closer to the plain product
     )
-    .slice(0, max);
+    // One product can now come from several stores; leave room for them.
+    .slice(0, max * 2);
 
-  const body = { results, providers };
-  // Only cache complete answers, so a rate-limited lookup is retried next time.
-  if (!Object.values(providers).includes("error")) cache.set(key, body);
-  return body;
+  return { results, providers };
+}
+
+async function fromShopify(query: string, signal: AbortSignal): Promise<Listing[]> {
+  const key = query.toLowerCase();
+  const hit = shopifyCache.get(key);
+  if (hit) return hit;
+  const found = await searchShopify(query, signal);
+  shopifyCache.set(key, found);
+  return found;
+}
+
+/**
+ * Channel3 offers for this model: which products match comes from a day-old search at most (one credit
+ * per model per day); their prices, stock and links are at most three hours old.
+ */
+async function fromChannel3(query: string, signal: AbortSignal, matches: (p: Listing) => boolean): Promise<Listing[]> {
+  const key = query.toLowerCase();
+  let ids = channel3Search.get(key);
+  if (!ids) {
+    const found = await searchChannel3(query, signal);
+    const kept = found.filter((p) => channel3Listings(p).some(matches));
+    for (const p of kept) channel3Products.set(p.id, p); // fresh from the search, no need to ask again
+    ids = kept.map((p) => p.id);
+    channel3Search.set(key, ids);
+  }
+  const products = await Promise.all(
+    ids.map(async (id) => {
+      let p = channel3Products.get(id);
+      if (p === undefined) {
+        p = (await getChannel3Product(id, signal)) ?? null;
+        channel3Products.set(id, p);
+      }
+      return p;
+    }),
+  );
+  return products.flatMap((p) => (p ? channel3Listings(p) : []));
 }

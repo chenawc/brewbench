@@ -13,6 +13,8 @@ export interface CatalogProduct {
   /** Product page URL, used exactly as the provider returned it. */
   url?: string;
   seller?: string;
+  /** The store's own domain, when url is a redirect through the catalog (Channel3's buy links). */
+  domain?: string;
   category?: string;
   /** Extra photos (after imageUrl), for checking it's the right item. */
   images?: string[];

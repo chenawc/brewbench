@@ -21,9 +21,14 @@ interface Listing {
 
 interface Seller {
   url?: string;
+  /** The store's own domain when url is a redirect (Channel3). */
+  domain?: string;
   seller?: string;
   title?: string;
 }
+
+// Stores based abroad whose domain ends in .com, so the ending doesn't give them away.
+const FOREIGN_DOMAINS = new Set(["selfridges.com", "harrods.com", "johnlewis.com", "harveynichols.com", "finnishdesignshop.com", "sageappliances.com"]);
 
 // Domain endings that mean "a store based outside the US". Generic endings (.com, .co, .shop, .io…) say nothing.
 const GENERIC_TLDS = new Set(["com", "net", "org", "co", "us", "shop", "store", "coffee", "io", "ai", "me", "app", "club", "biz", "info", "online", "site", "tech", "lol", "xyz"]);
@@ -38,12 +43,15 @@ const FOREIGN_WORDS =
  */
 export function looksForeign(p: Seller): boolean {
   if (hasForeignScript(p.seller) || hasForeignScript(p.title)) return true; // e.g. a Hong Kong store's 磨豆機
-  let host = "";
-  try {
-    host = p.url ? new URL(p.url).hostname.toLowerCase() : "";
-  } catch {
-    /* no usable URL */
+  let host = p.domain?.toLowerCase() ?? "";
+  if (!host) {
+    try {
+      host = p.url ? new URL(p.url).hostname.toLowerCase() : "";
+    } catch {
+      /* no usable URL */
+    }
   }
+  if (FOREIGN_DOMAINS.has(host.replace(/^www\./, ""))) return true;
   if (host.startsWith("us.")) return false; // a brand's US store, e.g. us.home-appliances.philips
   const tld = host.split(".").pop() ?? "";
   if (tld && !GENERIC_TLDS.has(tld)) return true; // .ca, .au, .uk, .be, .paris, .kyoto…

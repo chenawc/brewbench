@@ -127,7 +127,7 @@ export const market: RefModel[] = [
   G("Lagom", "P64", 1700, 3, "both", { burr: "flat", burrMm: 64, espresso: true }),
   G("Lagom", "P100", 3000, 2, "both", { burr: "flat", burrMm: 98, espresso: true }),
   G("Mahlkönig", "X54", 1000, 2, "both", { burr: "flat", burrMm: 54, espresso: true }),
-  G("Mahlkönig", "X64 SD", 1500, 2, "both", { burr: "flat", burrMm: 64, espresso: true }),
+  G("Mahlkönig", "X64 SD", 600, 2, "both", { burr: "flat", burrMm: 64, espresso: true }),
   G("Mahlkönig", "EK43", 3500, 3, "filter", { burr: "flat", burrMm: 98, espresso: true }, "Commercial; enthusiast filter benchmark"),
   G("Mazzer", "Philos", 1600, 3, "both", { burr: "flat", burrMm: 64, espresso: true }),
   G("Weber Workshops", "EG-1", 3500, 2, "both", { burr: "flat", burrMm: 80, espresso: true }),
@@ -204,12 +204,12 @@ export const market: RefModel[] = [
   X("accessory", "Weber Workshops", "Blind Shaker", 60, 1, "espresso"),
   // Knock boxes and barista towels (Dec 2026).
   X("accessory", "Dreamfarm", "Grindenstein", 17, 2, "espresso"),
-  X("accessory", "Joe Frex", "Knock Box", 11, 2, "espresso"),
+  X("accessory", "Joe Frex", "Knock Box", 30, 2, "espresso"),
   X("accessory", "MHW-3Bomber", "Knock Box", 28, 2, "espresso"),
   X("accessory", "Normcore", "Knock Box", 70, 2, "espresso"),
   X("accessory", "Normcore", "Barista Towel", 19, 2, "espresso"),
   X("accessory", "Rhino", "Barista Cloth", 20, 2, "espresso"),
-  X("accessory", "MHW-3Bomber", "Barista Towel", 5, 2, "espresso"),
+  X("accessory", "MHW-3Bomber", "Barista Towel", 14, 2, "espresso"),
   // Added with the wider accessory picks (Dec 2026); reputation from community recommendations and store ratings.
   X("accessory", "Espro", "Calibrated Tamper", 45, 2, "espresso"),
   X("accessory", "Apexstone", "Tamper", 30, 2, "espresso"),

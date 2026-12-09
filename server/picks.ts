@@ -330,7 +330,7 @@ export async function getPicks(type: EquipmentType, focus: BrewFocus, tier: Tier
       if (!verdict) console.warn(`[picks] no verdict for ${c.brand} ${c.model}; add one to server/verdicts.ts`);
       const rating = combinedRating(results, type);
       const offers = offersFor(results, type);
-      const lean = offers.find((o) => o.id === best.id && o.source === best.source) ?? best;
+      const lean = offers.find((o) => o.id === best.id && o.source === best.source && o.url === best.url) ?? best;
       const product = imageUrl && !lean.imageUrl ? { ...lean, imageUrl } : lean;
       const pick: Pick = { brand: c.brand, model: c.model, tier: c.tier, why: c.why, product, fit };
       if (offers.length > 1) pick.offers = offers;
