@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { NavLink } from "react-router-dom";
-import { X } from "lucide-react";
+import { ArrowUpRight, X } from "lucide-react";
 import { site } from "@/config/site";
 import { cn } from "@/lib/cn";
 
@@ -93,7 +93,35 @@ export function SideMenu({ open, onClose }: SideMenuProps) {
             </NavLink>
           ))}
         </nav>
-        <p className="mt-auto px-3 pt-6 text-xs text-roast">{site.tagline}</p>
+        <div className="mt-auto pt-6">
+          <section aria-labelledby="side-menu-resources" className="border-t border-foam px-3 pt-4">
+            <h2 id="side-menu-resources" className="text-[11px] font-medium uppercase tracking-wide text-roast/80">
+              Resources
+            </h2>
+            <ul className="mt-2 flex flex-col gap-1">
+              {site.resources.map((r) => {
+                const style = "group inline-flex items-center gap-1 text-sm text-roast transition-colors hover:text-espresso";
+                return (
+                  <li key={r.label}>
+                    {r.to ? (
+                      <NavLink to={r.to} onClick={onClose} className={({ isActive }) => cn(style, isActive && "text-espresso underline")}>
+                        {r.label}
+                      </NavLink>
+                    ) : (
+                      <a href={r.href} target="_blank" rel="noopener noreferrer" className={style}>
+                        {r.label}
+                        <ArrowUpRight size={14} aria-hidden className="opacity-60 group-hover:opacity-100" />
+                        <span className="sr-only">(opens in a new tab)</span>
+                      </a>
+                    )}
+                    {r.note && <span className="ml-1.5 text-[11px] text-roast/70">{r.note}</span>}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+          <p className="px-3 pt-4 text-xs text-roast">{site.tagline}</p>
+        </div>
       </div>
     </div>
   );

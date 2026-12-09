@@ -18,6 +18,8 @@ const NOUN: Record<AccessoryRole, string> = {
   basket: "precision basket",
   portafilter: "bottomless portafilter",
   pitcher: "milk jug",
+  "knock-box": "knock box",
+  towel: "barista towel",
   storage: "coffee canister",
   filters: "pack of paper filters",
 };

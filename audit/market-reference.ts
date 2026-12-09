@@ -202,6 +202,14 @@ export const market: RefModel[] = [
   X("accessory", "Kalita", "Wave 185 Filters", 13, 2, "filter"),
   X("accessory", "Chemex", "Bonded Filters", 11, 2, "filter"),
   X("accessory", "Weber Workshops", "Blind Shaker", 60, 1, "espresso"),
+  // Knock boxes and barista towels (Dec 2026).
+  X("accessory", "Dreamfarm", "Grindenstein", 17, 2, "espresso"),
+  X("accessory", "Joe Frex", "Knock Box", 11, 2, "espresso"),
+  X("accessory", "MHW-3Bomber", "Knock Box", 28, 2, "espresso"),
+  X("accessory", "Normcore", "Knock Box", 70, 2, "espresso"),
+  X("accessory", "Normcore", "Barista Towel", 19, 2, "espresso"),
+  X("accessory", "Rhino", "Barista Cloth", 20, 2, "espresso"),
+  X("accessory", "MHW-3Bomber", "Barista Towel", 5, 2, "espresso"),
   // Added with the wider accessory picks (Dec 2026); reputation from community recommendations and store ratings.
   X("accessory", "Espro", "Calibrated Tamper", 45, 2, "espresso"),
   X("accessory", "Apexstone", "Tamper", 30, 2, "espresso"),

@@ -107,7 +107,7 @@ export interface KettleSpec {
 
 export interface AccessorySpec {
   kind: "accessory";
-  role: "tamper" | "distribution" | "puck-screen" | "funnel" | "basket" | "portafilter" | "pitcher" | "storage" | "filters";
+  role: "tamper" | "distribution" | "puck-screen" | "funnel" | "basket" | "portafilter" | "pitcher" | "knock-box" | "towel" | "storage" | "filters";
   /** Basket diameters it's made for (sold as size variants). Empty = universal. */
   sizes?: BasketSize[];
   /** Exact variant to order per basket size, e.g. { 58: "58.5 mm" }. */

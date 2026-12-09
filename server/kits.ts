@@ -47,9 +47,9 @@ interface Recipe {
 const RECIPES: Recipe[] = [
   { id: "starter", name: "Starter", tagline: "Everything you need, nothing you don't.", base: "value", grinder: "value", extras: [], separateGrinder: false, upgrades: false },
   { id: "grinder-first", name: "Grinder-first", tagline: "Spend where it shows in the cup: a better grinder.", base: "value", grinder: "mid", extras: ["distribution"], separateGrinder: true, upgrades: false },
-  { id: "sweet-spot", name: "Sweet spot", tagline: "Mid-range across the board, with the extras that help.", base: "mid", grinder: "mid", extras: ["distribution", "puck-screen", "pitcher", "storage"], separateGrinder: false, upgrades: false },
-  { id: "enthusiast", name: "Enthusiast", tagline: "Prosumer gear and a precise grinder, with room to grow.", base: "mid", grinder: "premium", extras: ["distribution", "puck-screen", "pitcher", "funnel", "portafilter", "storage"], separateGrinder: true, upgrades: true },
-  { id: "no-compromises", name: "No compromises", tagline: "Café-grade at home.", base: "premium", grinder: "premium", extras: ["distribution", "puck-screen", "pitcher", "funnel", "basket", "portafilter", "storage"], separateGrinder: true, upgrades: true },
+  { id: "sweet-spot", name: "Sweet spot", tagline: "Mid-range across the board, with the extras that help.", base: "mid", grinder: "mid", extras: ["distribution", "knock-box", "puck-screen", "towel", "pitcher", "storage"], separateGrinder: false, upgrades: false },
+  { id: "enthusiast", name: "Enthusiast", tagline: "Prosumer gear and a precise grinder, with room to grow.", base: "mid", grinder: "premium", extras: ["distribution", "knock-box", "puck-screen", "towel", "pitcher", "funnel", "portafilter", "storage"], separateGrinder: true, upgrades: true },
+  { id: "no-compromises", name: "No compromises", tagline: "Café-grade at home.", base: "premium", grinder: "premium", extras: ["distribution", "knock-box", "puck-screen", "towel", "pitcher", "funnel", "basket", "portafilter", "storage"], separateGrinder: true, upgrades: true },
 ];
 
 /** Names when the grinder is already covered, so grinder-led wording doesn't apply. */
@@ -75,6 +75,8 @@ const ROLE_LABEL: Record<Role, string> = {
   tamper: "Tamper",
   distribution: "Distribution tool",
   "puck-screen": "Puck screen",
+  "knock-box": "Knock box",
+  towel: "Microfiber towel",
   funnel: "Dosing funnel",
   basket: "Precision basket",
   portafilter: "Bottomless portafilter",
@@ -371,7 +373,7 @@ export async function getKits(style: KitStyle, setup: Setup, ownedTypes: Equipme
 }
 
 /** Optional accessories in the order extra budget goes to them: biggest difference in the cup first. */
-const EXTRA_PRIORITY: Role[] = ["distribution", "puck-screen", "pitcher", "storage", "funnel", "portafilter", "basket"];
+const EXTRA_PRIORITY: Role[] = ["distribution", "knock-box", "puck-screen", "towel", "pitcher", "storage", "funnel", "portafilter", "basket"];
 
 /** How a budget is shared between main gear: where money shows most in the cup gets most. */
 const WEIGHT: Partial<Record<EquipmentType, number>> = { "espresso-machine": 6, grinder: 3, brewer: 1.2, kettle: 0.6, scale: 0.5 };

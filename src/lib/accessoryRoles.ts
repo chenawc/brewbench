@@ -14,6 +14,8 @@ export const ACCESSORY_ROLES: { role: AccessoryRole; label: string; plural: stri
   { role: "puck-screen", label: "Puck screen", plural: "Puck screens" },
   { role: "funnel", label: "Dosing funnel", plural: "Dosing funnels" },
   { role: "pitcher", label: "Milk pitcher", plural: "Milk pitchers" },
+  { role: "knock-box", label: "Knock box", plural: "Knock boxes" },
+  { role: "towel", label: "Microfiber towel", plural: "Microfiber towels" },
   { role: "basket", label: "Precision basket", plural: "Precision baskets" },
   { role: "portafilter", label: "Bottomless portafilter", plural: "Bottomless portafilters" },
   { role: "storage", label: "Bean storage", plural: "Bean storage" },
@@ -22,7 +24,7 @@ export const ACCESSORY_ROLES: { role: AccessoryRole; label: string; plural: stri
 
 export const isAccessoryRole = (r: unknown): r is AccessoryRole => ACCESSORY_ROLES.some((x) => x.role === r);
 
-const ESPRESSO_ONLY = new Set<AccessoryRole>(["tamper", "distribution", "puck-screen", "funnel", "pitcher", "basket", "portafilter"]);
+const ESPRESSO_ONLY = new Set<AccessoryRole>(["tamper", "distribution", "puck-screen", "funnel", "pitcher", "knock-box", "towel", "basket", "portafilter"]);
 
 /**
  * The accessory types worth offering for this setup: at least one of our picks fits it, and it suits how

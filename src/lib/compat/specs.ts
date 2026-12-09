@@ -246,6 +246,14 @@ export const accessories: SpecEntry<AccessorySpec>[] = [
   { id: "cafec-t90", brand: "CAFEC", model: "T-90 Filters", aliases: ["cafect90", "t90"], spec: a({ role: "filters", filterFit: "v60" }) },
   { id: "chemex-natural", brand: "Chemex", model: "Natural Filters", aliases: ["chemexnatural"], spec: a({ role: "filters", filterFit: "chemex" }) },
   { id: "aeropress-filters", brand: "AeroPress", model: "Paper Filters", aliases: ["aeropressfilters", "microfilters"], spec: a({ role: "filters", filterFit: "aeropress" }) },
+  // Knock boxes and barista towels (Dec 2026), each checked for a US store.
+  { id: "dreamfarm-grindenstein", brand: "Dreamfarm", model: "Grindenstein", aliases: ["grindenstein"], spec: a({ role: "knock-box" }) },
+  { id: "joe-frex-knock-box", brand: "Joe Frex", model: "Knock Box", aliases: ["joefrex", "joefrexknockbox"], spec: a({ role: "knock-box" }) },
+  { id: "mhw-knock-box", brand: "MHW-3Bomber", model: "Knock Box", aliases: ["mhwknockbox"], spec: a({ role: "knock-box" }) },
+  { id: "normcore-knock-box", brand: "Normcore", model: "Knock Box", aliases: ["normcoreknockbox"], spec: a({ role: "knock-box" }) },
+  { id: "normcore-barista-towel", brand: "Normcore", model: "Barista Towel", aliases: ["normcoretowel"], spec: a({ role: "towel" }) },
+  { id: "rhino-barista-cloth", brand: "Rhino", model: "Barista Cloth", aliases: ["rhinocloth", "rhinotowel"], spec: a({ role: "towel" }) },
+  { id: "mhw-barista-towel", brand: "MHW-3Bomber", model: "Barista Towel", aliases: ["mhwtowel"], spec: a({ role: "towel" }) },
   { id: "chemex-bonded-filters", brand: "Chemex", model: "Bonded Filters", aliases: ["chemexfilters"], spec: a({ role: "filters", filterFit: "chemex" }) },
 ];
 

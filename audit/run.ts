@@ -315,7 +315,7 @@ for (const sc of scenarios) {
         // R5: bean-to-cup machines have no portafilter: no tampers, baskets, funnels, screens.
         if (set.type === "accessory" && machine?.format === "super-automatic") {
           const role = (p.spec as AccessorySpec).role;
-          if (["tamper", "distribution", "puck-screen", "funnel", "basket", "portafilter"].includes(role)) violations.push(`${where}: portafilter accessory for a bean-to-cup machine`);
+          if (["tamper", "distribution", "puck-screen", "funnel", "basket", "portafilter", "knock-box"].includes(role)) violations.push(`${where}: portafilter accessory for a bean-to-cup machine`);
         }
         // R6: compact drip trays need a small scale.
         if (set.type === "scale" && machine?.dripTray === "compact" && (p.spec as ScaleSpec).widthMm > 110) {

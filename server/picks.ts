@@ -168,6 +168,14 @@ export const curated: Partial<Record<EquipmentType, Curated[]>> = {
     { brand: "Chemex", model: "Bonded Filters", tier: "value", focus: FIL, why: "Thick papers for the Chemex's famously clean cup." },
     // Added from the Dec 2026 audit.
     { brand: "IMS", model: "Precision Basket", tier: "mid", focus: ESP, why: "Precise, evenly sized holes for cleaner, more even extraction." },
+    // Knock boxes and barista towels (Dec 2026).
+    { brand: "Dreamfarm", model: "Grindenstein", tier: "value", focus: ESP, why: "Rubber-lined bin with a non-slip base: knock the puck out cleanly and quietly." },
+    { brand: "Joe Frex", model: "Knock Box", tier: "value", focus: ESP, why: "A sturdy knock box with a padded bar, for little money." },
+    { brand: "MHW-3Bomber", model: "Knock Box", tier: "value", focus: ESP, why: "Roomy knock box that holds a week of pucks." },
+    { brand: "Normcore", model: "Knock Box", tier: "mid", focus: ESP, why: "Heavy steel knock box with a removable rubber bar." },
+    { brand: "Normcore", model: "Barista Towel", tier: "value", focus: ESP, why: "Microfiber towels for wiping the steam wand and portafilter." },
+    { brand: "Rhino", model: "Barista Cloth", tier: "value", focus: ESP, why: "Café-standard microfiber cloths, colour-coded for wand and bench." },
+    { brand: "MHW-3Bomber", model: "Barista Towel", tier: "value", focus: ESP, why: "Absorbent microfiber towel at a low price." },
     // More choice per accessory type (Dec 2026).
     { brand: "Apexstone", model: "Tamper", tier: "value", focus: ESP, why: "Spring-loaded and calibrated, so every tamp is level and even." },
     { brand: "Espro", model: "Calibrated Tamper", tier: "mid", focus: ESP, why: "Clicks at 30 lb so you know you've tamped hard enough." },

@@ -428,7 +428,7 @@ function accessoryChecks(a: AccessorySpec, s: Setup, focus: Focus, _splurges: st
   const m = s.machine?.spec;
   const mName = s.machine?.name;
   const sizeAssumed = !!s.machine?.assumed.includes("basket size");
-  const espressoOnly = ["tamper", "distribution", "puck-screen", "funnel", "basket", "portafilter", "pitcher"].includes(a.role);
+  const espressoOnly = ["tamper", "distribution", "puck-screen", "funnel", "basket", "portafilter", "pitcher", "knock-box", "towel"].includes(a.role);
 
   if (espressoOnly && !m) {
     // Filter only: espresso tools don't apply. Espresso (or both) with no machine added yet: still
@@ -451,7 +451,7 @@ function accessoryChecks(a: AccessorySpec, s: Setup, focus: Focus, _splurges: st
     return out;
   }
   // Bean-to-cup machines have no portafilter, so portafilter tools don't apply.
-  if (m?.format === "super-automatic" && a.role !== "pitcher" && espressoOnly) {
+  if (m?.format === "super-automatic" && a.role !== "pitcher" && a.role !== "towel" && espressoOnly) {
     out.push(chk("no-portafilter", "Portafilter", true, "fail", `Your ${mName} is bean-to-cup, with no portafilter to use this with.`));
     return out;
   }
