@@ -1,6 +1,6 @@
 import type { EquipmentType } from "../src/types/equipment.ts";
 import type { Tier } from "../src/types/picks.ts";
-import type { Kit, KitItem, KitStyle, KitsResponse } from "../src/types/kits.ts";
+import type { CustomKitResponse, Kit, KitItem, KitStyle, KitsResponse } from "../src/types/kits.ts";
 import type { AccessorySpec, AnySpec, Fit, Setup } from "../src/lib/compat/types.ts";
 import { evaluate, isCompatible } from "../src/lib/compat/evaluate.ts";
 import { searchCatalog } from "./catalog.ts";
@@ -35,6 +35,8 @@ interface Recipe {
   separateGrinder: boolean;
   /** Fuller kits may replace basic accessories that came in the box (a stock tamper) with better ones. */
   upgrades: boolean;
+  /** Tier for accessories (default: value, with mid for baskets and portafilters). */
+  accessories?: Tier;
 }
 
 const RECIPES: Recipe[] = [
@@ -212,7 +214,7 @@ async function buildKit(recipe: Recipe, style: KitStyle, setup: Setup, owned: Se
     notes.push(`The ${by} comes with ${listInBox(items)}, so this kit leaves ${items.length > 1 ? "them" : "it"} out.`);
   }
   for (const r of roles) {
-    const ch = await add("accessory", r === "basket" || r === "portafilter" ? "mid" : "value", r);
+    const ch = await add("accessory", recipe.accessories ?? (r === "basket" || r === "portafilter" ? "mid" : "value"), r);
     const stock = box[r];
     if (ch && stock) notes.push(`The ${ch.c.brand} ${ch.c.model} is an upgrade on the ${stock.noun} that comes with the ${stock.by}.`);
   }
@@ -254,6 +256,23 @@ async function buildKit(recipe: Recipe, style: KitStyle, setup: Setup, owned: Se
     items, total: { amount: Math.round(total * 100) / 100, currency }, worksTogether, notes };
 }
 
+/**
+ * Only check against owned gear for the style asked for: a filter kit for an espresso owner
+ * shouldn't be judged on espresso, and vice versa. "both" keeps everything.
+ */
+function scope(style: KitStyle, setup: Setup, ownedTypes: EquipmentType[]): { scoped: Setup; owned: Set<EquipmentType> } {
+  const scoped: Setup =
+    style === "filter"
+      ? { ...setup, machine: setup.machine?.spec.alsoBrews ? setup.machine : undefined }
+      : style === "espresso"
+        ? { ...setup, brewer: undefined, kettle: undefined }
+        : setup;
+  const owned = new Set(
+    ownedTypes.filter((t) => (style === "filter" ? t !== "espresso-machine" || !!scoped.machine : style === "espresso" ? t !== "brewer" && t !== "kettle" : true)),
+  );
+  return { scoped, owned };
+}
+
 const cache = new Map<string, { at: number; body: KitsResponse }>();
 const CACHE_MS = 6 * 60 * 60 * 1000;
 
@@ -268,17 +287,7 @@ export async function getKits(style: KitStyle, setup: Setup, ownedTypes: Equipme
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.body;
 
-  // Only check against owned gear for the style asked for: a filter kit for an espresso owner
-  // shouldn't be judged on espresso, and vice versa. "both" keeps everything.
-  const scoped: Setup =
-    style === "filter"
-      ? { ...setup, machine: setup.machine?.spec.alsoBrews ? setup.machine : undefined }
-      : style === "espresso"
-        ? { ...setup, brewer: undefined, kettle: undefined }
-        : setup;
-  const owned = new Set(
-    ownedTypes.filter((t) => (style === "filter" ? t !== "espresso-machine" || !!scoped.machine : style === "espresso" ? t !== "brewer" && t !== "kettle" : true)),
-  );
+  const { scoped, owned } = scope(style, setup, ownedTypes);
   const built: Kit[] = [];
   // Sequential on purpose: lookups are rate-limited, and most are cached after the first kit.
   for (const recipe of RECIPES) {
@@ -316,5 +325,102 @@ export async function getKits(style: KitStyle, setup: Setup, ownedTypes: Equipme
   const basedOn = [setup.machine, setup.grinder, setup.scale, setup.brewer, setup.kettle].filter((x) => x).map((x) => x!.name);
   const body: KitsResponse = { style, kits, basedOn };
   if (kits.length) cache.set(key, { at: Date.now(), body });
+  return body;
+}
+
+/** Optional accessories in the order extra budget goes to them: biggest difference in the cup first. */
+const EXTRA_PRIORITY: Role[] = ["distribution", "puck-screen", "pitcher", "storage", "funnel", "portafilter", "basket"];
+
+/** Main-gear budget levels, cheapest first: [everything else, grinder]. */
+const LEVELS: [Tier, Tier][] = [
+  ["value", "value"],
+  ["value", "mid"],
+  ["mid", "mid"],
+  ["mid", "premium"],
+  ["premium", "premium"],
+];
+const LEVEL_TEXT: Record<Tier, string> = { value: "Value", mid: "Mid-range", premium: "Premium" };
+
+const customCache = new Map<string, { at: number; body: CustomKitResponse }>();
+const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+
+/**
+ * A kit built to the user's own budget (USD). Main gear first, since that's where money shows in the
+ * cup: the highest budget level whose essentials fit. Leftover money then goes to optional accessories,
+ * most useful first, as long as the total stays within budget. If even the cheapest compatible kit
+ * costs more, that kit is returned and marked over budget.
+ */
+export async function getCustomKit(style: KitStyle, setup: Setup, ownedTypes: EquipmentType[], exclude: string[], budget: number): Promise<CustomKitResponse> {
+  const excluded = new Set(exclude.map((e) => e.toLowerCase()));
+  const key = JSON.stringify([style, setup, [...ownedTypes].sort(), [...excluded].sort(), budget]);
+  const hit = customCache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.body;
+  const { scoped, owned } = scope(style, setup, ownedTypes);
+
+  type Plan = { level: [Tier, Tier]; separate: boolean; extras: Role[]; upgrades: boolean };
+  const recipe = (p: Plan): Recipe => ({
+    id: "custom",
+    name: "Your budget",
+    tagline: "",
+    base: p.level[0],
+    grinder: p.level[1],
+    extras: p.extras,
+    separateGrinder: p.separate,
+    upgrades: p.upgrades,
+    accessories: p.level[0] === "premium" ? "mid" : undefined,
+  });
+  const build = (p: Plan) => buildKit(recipe(p), style, scoped, owned, excluded);
+
+  // 1. Main gear: the priciest essentials-only kit that fits, across budget levels, with and without
+  // an all-in-one machine (a machine with a grinder built in vs a separate grinder).
+  let best: { kit: Kit; plan: Plan } | undefined;
+  let cheapest: { kit: Kit; plan: Plan } | undefined;
+  for (const level of LEVELS) {
+    for (const separate of [false, true]) {
+      const plan: Plan = { level, separate, extras: [], upgrades: false };
+      const kit = await build(plan);
+      if (!kit) continue;
+      if (!cheapest || kit.total.amount < cheapest.kit.total.amount) cheapest = { kit, plan };
+      if (kit.total.amount <= budget && (!best || kit.total.amount > best.kit.total.amount)) best = { kit, plan };
+    }
+  }
+  if (!cheapest) return { budget, kit: null, overBudget: false };
+
+  // 2. Leftover money: optional accessories one at a time, most useful first, then better versions of
+  // tools that came in the box. Anything that would push the total over is skipped.
+  let chosen = best ?? cheapest;
+  if (best) {
+    const steps: Array<(p: Plan) => Plan> = [
+      ...EXTRA_PRIORITY.map((r) => (p: Plan) => ({ ...p, extras: [...p.extras, r] })),
+      (p: Plan) => ({ ...p, upgrades: true }),
+    ];
+    for (const step of steps) {
+      const plan = step(chosen.plan);
+      const kit = await build(plan);
+      if (kit && kit.total.amount <= budget && kit.items.length > chosen.kit.items.length) chosen = { kit, plan };
+    }
+  }
+  const overBudget = !best;
+
+  // Same shape as the other kits (items, fit checks, works-together, notes), with budget wording.
+  const kit: Kit = { ...chosen.kit, notes: [...chosen.kit.notes] };
+  const total = kit.total.amount;
+  const [base, grinder] = chosen.plan.level;
+  const hasGrinder = kit.items.some((i) => i.type === "grinder");
+  const accessoriesOnly = kit.items.every((i) => i.type === "accessory");
+  kit.id = "custom";
+  kit.name = "Your budget";
+  kit.tagline = overBudget
+    ? `The lowest-priced compatible kit we can build is ${usd(total)}, over your ${usd(budget)} budget.`
+    : accessoriesOnly
+      ? `The most useful tools for your setup, within ${usd(budget)}.`
+      : `${LEVEL_TEXT[base]} gear${hasGrinder && grinder !== base ? ` with a ${LEVEL_TEXT[grinder].toLowerCase()} grinder` : ""}, chosen to fit ${usd(budget)}.`;
+  kit.notes.unshift(
+    overBudget
+      ? `Over budget by ${usd(total - budget)}. Untick items you can do without, or raise your budget.`
+      : `${usd(total)} of your ${usd(budget)} budget${budget - total >= 1 ? `, with ${usd(budget - total)} to spare` : ""}.`,
+  );
+  const body: CustomKitResponse = { budget, kit, overBudget };
+  customCache.set(key, { at: Date.now(), body });
   return body;
 }

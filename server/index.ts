@@ -6,7 +6,7 @@ import { channel3Configured } from "./providers/channel3.ts";
 import { searchCatalog } from "./catalog.ts";
 import { curated, getPicks, orderFor } from "./picks.ts";
 import type { Want } from "../src/lib/compat/types.ts";
-import { getKits } from "./kits.ts";
+import { getCustomKit, getKits } from "./kits.ts";
 import type { KitStyle } from "../src/types/kits.ts";
 import { hasBuiltSite, serveStatic } from "./static.ts";
 import { isAccessoryRole } from "../src/lib/accessoryRoles.ts";
@@ -20,6 +20,7 @@ import { getInventory } from "./inventory.ts";
  *                    role = one accessory type, e.g. "tamper", for type "accessory")
  *   GET  /api/inventory?type=…[&refresh=1]   (debug: every pick with its spec and listings)
  *   POST /api/kits   { style, setup, ownedTypes, exclude }   (setup/ownedTypes include the cart)
+ *   POST /api/kits/custom   { ...same, budget }   (one kit built to the user's budget in USD)
  */
 // Hosts like Railway assign PORT; API_PORT is the local-dev setting Vite's proxy also reads.
 const PORT = Number(process.env.PORT ?? process.env.API_PORT ?? 8787);
@@ -88,6 +89,20 @@ createServer(async (req, res) => {
         .filter((e: unknown) => typeof e === "string" && e.length <= 120)
         .slice(0, 50) as string[];
       return send(res, 200, await getKits(style, setup, ownedTypes, exclude));
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/kits/custom") {
+      const body = await readJson(req);
+      const style = (body?.style ?? "espresso") as KitStyle;
+      const budget = Number(body?.budget);
+      if (!FOCUSES.includes(style)) return send(res, 400, { error: "invalid style" });
+      if (!Number.isFinite(budget) || budget < 10 || budget > 50_000) return send(res, 400, { error: "budget must be 10 to 50,000 USD" });
+      const setup = (body?.setup && typeof body.setup === "object" ? body.setup : {}) as Setup;
+      const ownedTypes = (Array.isArray(body?.ownedTypes) ? body.ownedTypes : []).filter((t: unknown) => typeof t === "string" && t in curated) as EquipmentType[];
+      const exclude = (Array.isArray(body?.exclude) ? body.exclude : [])
+        .filter((e: unknown) => typeof e === "string" && e.length <= 120)
+        .slice(0, 50) as string[];
+      return send(res, 200, await getCustomKit(style, setup, ownedTypes, exclude, Math.round(budget)));
     }
 
     // The listing to order for one cart item, in the variant that fits (see orderFor).

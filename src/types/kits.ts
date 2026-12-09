@@ -37,3 +37,13 @@ export interface KitsResponse {
   /** What we built kits around, e.g. ["Lelit Mara X"]. */
   basedOn: string[];
 }
+
+/** A kit built to a budget the user typed. */
+export interface CustomKitResponse {
+  /** USD. */
+  budget: number;
+  /** null when nothing at all could be built (e.g. every listing is unavailable). */
+  kit: Kit | null;
+  /** Even the lowest-priced compatible kit costs more than the budget; `kit` is that kit. */
+  overBudget: boolean;
+}

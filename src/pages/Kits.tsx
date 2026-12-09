@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { RotateCw, ShoppingBag, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, RotateCw, ShoppingBag, X } from "lucide-react";
 import { useEquipment } from "@/hooks/useEquipment";
 import { useCart } from "@/hooks/useCart";
 import { useKits } from "@/hooks/useKits";
+import { useCustomKit } from "@/hooks/useCustomKit";
 import { recommend } from "@/lib/recommend";
 import type { KitStyle } from "@/types/kits";
 import { KitCard } from "@/components/kits/KitCard";
@@ -13,7 +14,10 @@ import { cn } from "@/lib/cn";
 
 const styleLabel: Record<KitStyle, string> = { espresso: "Espresso", filter: "Filter", both: "Both" };
 
-/** Recommended kits: complete, compatible setups at 3–5 budgets, built around the user's gear. */
+/**
+ * Recommended kits: complete, compatible setups at 3–5 budgets (plus one to the user's own budget),
+ * built around the user's gear. One kit is shown at a time.
+ */
 export function Kits() {
   const [items] = useEquipment();
   const cart = useCart();
@@ -30,10 +34,19 @@ export function Kits() {
   const active = style ?? inferred;
   const [retry, setRetry] = useState(0);
   const { status, data } = useKits(active, setup, coveredTypes, exclude, retry);
-  const [highlight, setHighlight] = useState<string>();
   const [notice, setNotice] = useState<string>();
+  // A kit built to the user's own budget, shown alongside the others.
+  const [budgetInput, setBudgetInput] = useState("");
+  const [budget, setBudget] = useState<number>();
+  const custom = useCustomKit(active, setup, coveredTypes, exclude, budget);
 
-  const max = Math.max(1, ...(data?.kits.map((k) => k.total.amount) ?? [1]));
+  // One kit at a time: picked from the summary, or cycled with the arrows.
+  const all = [...(data?.kits ?? []), ...(custom.data?.kit ? [custom.data.kit] : [])];
+  const [selected, setSelected] = useState<string>();
+  const index = Math.max(0, all.findIndex((k) => k.id === selected));
+  const current = all[index];
+
+  const max = Math.max(1, ...all.map((k) => k.total.amount));
 
   return (
     <div className="container-page space-y-10 py-12 sm:py-16">
@@ -129,43 +142,116 @@ export function Kits() {
         </div>
       )}
 
-      {status === "done" && data && data.kits.length > 0 && (
+      {status === "done" && data && data.kits.length > 0 && current && (
         <>
-          {/* Budget ladder: compare kit totals at a glance, jump to one */}
+          {/* Summary: every kit's total at a glance; pick one to see it, or build one to your own budget. */}
           <section aria-label="Kit budgets" className="rounded-lg bg-milk p-5 shadow-card">
             <p className="mb-3 text-sm font-medium">
-              {data.kits.length} kits from {formatPrice(data.kits[0].total.amount)} to {formatPrice(data.kits[data.kits.length - 1].total.amount)}
+              {data.kits.length} kits from {formatPrice(data.kits[0].total.amount)} to {formatPrice(data.kits[data.kits.length - 1].total.amount)}.
+              <span className="font-normal text-roast"> Pick one to see what's in it.</span>
             </p>
-            <ul className="space-y-2">
-              {data.kits.map((k) => (
-                <li key={k.id}>
-                  <a
-                    href={`#kit-${k.id}`}
-                    onClick={() => setHighlight(k.id)}
-                    className="group grid grid-cols-[110px_1fr_auto] items-center gap-3 text-sm"
-                  >
-                    <span className="truncate font-medium group-hover:text-crema">{k.name}</span>
-                    <span className="h-2.5 rounded-full bg-oat">
-                      <span className="block h-full rounded-full bg-crema" style={{ width: `${(k.total.amount / max) * 100}%` }} />
-                    </span>
-                    <span className="num w-20 text-right">{formatPrice(k.total.amount, k.total.currency)}</span>
-                  </a>
-                </li>
-              ))}
+            <ul className="space-y-1">
+              {all.map((k) => {
+                const on = k.id === current.id;
+                return (
+                  <li key={k.id}>
+                    <button
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setSelected(k.id)}
+                      className={cn(
+                        "group grid w-full grid-cols-[130px_1fr_auto] items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm transition-colors",
+                        on ? "bg-oat" : "hover:bg-oat/60",
+                      )}
+                    >
+                      <span className={cn("truncate font-medium", on ? "text-espresso" : "group-hover:text-crema")}>{k.name}</span>
+                      <span className="h-2.5 rounded-full bg-oat">
+                        <span
+                          className={cn("block h-full rounded-full", k.id === "custom" ? "bg-sage" : "bg-crema")}
+                          style={{ width: `${Math.min(100, (k.total.amount / max) * 100)}%` }}
+                        />
+                      </span>
+                      <span className="num w-20 text-right">{formatPrice(k.total.amount, k.total.currency)}</span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
+
+            <form
+              className="mt-4 flex flex-wrap items-center gap-2 border-t border-foam pt-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const n = Math.round(Number(budgetInput.replace(/[^0-9.]/g, "")));
+                if (n >= 10 && n <= 50000) {
+                  setBudget(n);
+                  setSelected("custom");
+                }
+              }}
+            >
+              <label htmlFor="kit-budget" className="text-sm font-medium">
+                Or build one to your budget
+              </label>
+              <div className="flex h-10 items-center rounded-full border border-foam bg-cream pl-4 focus-within:ring-2 focus-within:ring-crema">
+                <span className="text-roast" aria-hidden>
+                  $
+                </span>
+                <input
+                  id="kit-budget"
+                  inputMode="numeric"
+                  value={budgetInput}
+                  onChange={(e) => setBudgetInput(e.target.value)}
+                  placeholder="1,500"
+                  className="num w-24 bg-transparent px-1 outline-none"
+                  aria-describedby="kit-budget-help"
+                />
+              </div>
+              <Button type="submit" variant="secondary" disabled={custom.status === "loading"}>
+                {custom.status === "loading" ? "Building…" : budget ? "Rebuild" : "Build my kit"}
+              </Button>
+              <span id="kit-budget-help" className="text-xs text-roast">
+                {custom.status === "loading"
+                  ? "Finding the best compatible kit within your budget…"
+                  : custom.status === "error"
+                    ? "We couldn't build that kit just now. Try again."
+                    : custom.status === "done" && !custom.data?.kit
+                      ? "We couldn't build a kit for that budget."
+                      : "Any amount from $10 to $50,000."}
+              </span>
+            </form>
           </section>
 
-          <div className="space-y-6">
-            {data.kits.map((k) => (
-              <KitCard
-                // New contents → fresh selection state.
-                key={`${active}-${k.id}-${k.items.map((i) => i.model).join("|")}`}
-                kit={k}
-                highlight={highlight === k.id}
-                onAdded={(n) => setNotice(`Added ${n} item${n === 1 ? "" : "s"} to your cart. The kits below now build on what's in your cart.`)}
-              />
-            ))}
+          {/* One kit at a time, with arrows to cycle through them. */}
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm text-roast">
+              Kit {index + 1} of {all.length}
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSelected(all[(index - 1 + all.length) % all.length].id)}
+                aria-label="Previous kit"
+                className="grid size-11 place-items-center rounded-full bg-milk shadow-card transition-colors hover:bg-oat"
+              >
+                <ChevronLeft size={20} aria-hidden />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelected(all[(index + 1) % all.length].id)}
+                aria-label="Next kit"
+                className="grid size-11 place-items-center rounded-full bg-milk shadow-card transition-colors hover:bg-oat"
+              >
+                <ChevronRight size={20} aria-hidden />
+              </button>
+            </div>
           </div>
+
+          <KitCard
+            // New contents → fresh selection state.
+            key={`${active}-${current.id}-${current.items.map((i) => i.model).join("|")}`}
+            kit={current}
+            onAdded={(n) => setNotice(`Added ${n} item${n === 1 ? "" : "s"} to your cart. The kits now build on what's in your cart.`)}
+          />
         </>
       )}
     </div>
