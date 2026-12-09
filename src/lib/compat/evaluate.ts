@@ -279,7 +279,8 @@ function scaleChecks(sc: ScaleSpec, s: Setup, focus: Focus, splurges: string[]):
     out.push(
       sc.widthMm <= max
         ? chk("tray-fit", "Fits drip tray", true, "pass", `${sc.widthMm} mm wide: fits your ${s.machine!.name}'s ${m.dripTray} drip tray.`)
-        : chk("tray-fit", "Fits drip tray", true, "warn", `${sc.widthMm} mm wide: likely too big for your ${m.dripTray} drip tray (≈ ${max} mm max).`),
+        : // A scale that won't sit under the cup can't do its job for espresso, so this rules it out.
+          chk("tray-fit", "Fits drip tray", true, "fail", `${sc.widthMm} mm wide: too big for your ${s.machine!.name}'s ${m.dripTray} drip tray (≈ ${max} mm max).`),
     );
     out.push(
       sc.fastResponse

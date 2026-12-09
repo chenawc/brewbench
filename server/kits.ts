@@ -37,6 +37,11 @@ interface Recipe {
   upgrades: boolean;
   /** Tier for accessories (default: value, with mid for baskets and portafilters). */
   accessories?: Tier;
+  /**
+   * Budget kits: the most to spend on each piece of main gear. Each slot then takes the priciest
+   * compatible pick within its cap (or the cheapest, if none is), ignoring tiers.
+   */
+  caps?: Partial<Record<EquipmentType, number>>;
 }
 
 const RECIPES: Recipe[] = [
@@ -118,6 +123,7 @@ async function fill(
   chosen: Chosen[],
   allow: (spec: AnySpec) => boolean = () => true,
   exclude: Set<string> = new Set(),
+  cap?: number,
 ): Promise<Chosen | undefined> {
   const t = tierOrder.indexOf(target);
   // Skip anything already in the cart (e.g. a tamper added from Explore gear).
@@ -131,13 +137,48 @@ async function fill(
       const fit = evaluate(spec, withChosen(setup, chosen), style);
       if (!isCompatible(fit)) return null;
       const d = Math.abs(tierOrder.indexOf(c.tier) - t);
-      if (d > 1 && type !== "accessory") return null; // stay near the kit's budget
+      if (d > 1 && type !== "accessory" && cap === undefined) return null; // stay near the kit's budget
       return { c, spec, fit, rank: fit.score - d * 15 };
     })
     .filter((x): x is { c: Curated; spec: AnySpec; fit: Fit; rank: number } => x !== null)
     .sort((a, b) => b.rank - a.rank);
 
-  for (const { c, spec, fit } of ranked.slice(0, 4)) {
+  // Picks with a caution on a must-have check ("likely too wide for your drip tray", "check your
+  // brewer takes these") only when nothing without one is available. Paper filters are left out
+  // instead: buyers should use the ones made for their brewer (the kit notes it).
+  const cautioned = (f: Fit) => f.checks.some((x) => x.critical && x.status === "warn");
+  const noFallback = role === "filters";
+  const preferClean = <T extends { fit: Fit }>(list: T[]): T[] => {
+    const clean = list.filter((x) => !cautioned(x.fit));
+    return noFallback || clean.length ? clean : list;
+  };
+
+  const role_ = role ? ROLE_LABEL[role] : TYPE_LABEL[type] ?? type;
+  const lookup = async (c: Curated, fit: Fit) => {
+    const { results } = await searchCatalog(c.brand, c.model, undefined, 8);
+    return bestOffer(await withVariants(listingsFor(c.brand, c.model, type, results), fit.want), type);
+  };
+
+  // Budget kits: price every compatible candidate, then take the priciest within the cap (the best fit
+  // among near-equal prices), or the cheapest if nothing is within it.
+  if (cap !== undefined) {
+    const priced: Array<{ c: Curated; spec: AnySpec; fit: Fit; product: NonNullable<Chosen["product"]>; price: number }> = [];
+    for (let k = 0; k < ranked.length; k += 6) {
+      const batch = await Promise.all(ranked.slice(k, k + 6).map(async (r) => ({ ...r, product: await lookup(r.c, r.fit) })));
+      for (const b of batch) if (b.product?.price) priced.push({ ...b, product: b.product, price: b.product.price.amount });
+    }
+    const usable = preferClean(priced);
+    if (!usable.length) return undefined;
+    const within = usable.filter((p) => p.price <= cap).sort((a, b) => b.price - a.price || b.fit.score - a.fit.score);
+    const pick = within.length
+      ? within.filter((p) => p.price >= within[0].price * 0.95).sort((a, b) => b.fit.score - a.fit.score)[0]
+      : usable.sort((a, b) => a.price - b.price)[0];
+    return { type, role: role_, c: pick.c, spec: pick.spec, product: pick.product };
+  }
+
+  // Without a cap: clean picks first, in rank order; cautioned ones only after them (never for filters).
+  const ordered = [...preferClean(ranked), ...(noFallback ? [] : ranked.filter((r) => cautioned(r.fit)))];
+  for (const { c, spec, fit } of [...new Set(ordered)].slice(0, 4)) {
     const { results } = await searchCatalog(c.brand, c.model, undefined, 8);
     // The variant to order (e.g. the 53.3 mm tamper), from a store that sells it.
     const product = bestOffer(await withVariants(listingsFor(c.brand, c.model, type, results), fit.want), type);
@@ -151,7 +192,7 @@ async function buildKit(recipe: Recipe, style: KitStyle, setup: Setup, owned: Se
   const chosen: Chosen[] = [];
   const notes: string[] = [];
   const add = async (type: EquipmentType, tier: Tier, role?: Role, allow?: (spec: AnySpec) => boolean) => {
-    const ch = await fill(type, role, tier, style, setup, chosen, allow, exclude);
+    const ch = await fill(type, role, tier, style, setup, chosen, allow, exclude, type === "accessory" ? undefined : recipe.caps?.[type]);
     if (ch) chosen.push(ch);
     return ch;
   };
@@ -215,6 +256,7 @@ async function buildKit(recipe: Recipe, style: KitStyle, setup: Setup, owned: Se
   }
   for (const r of roles) {
     const ch = await add("accessory", recipe.accessories ?? (r === "basket" || r === "portafilter" ? "mid" : "value"), r);
+    if (!ch && r === "filters" && current().brewer) notes.push(`Use the paper filters made for the ${current().brewer!.name}; none of our picks are a sure fit.`);
     const stock = box[r];
     if (ch && stock) notes.push(`The ${ch.c.brand} ${ch.c.model} is an upgrade on the ${stock.noun} that comes with the ${stock.by}.`);
   }
@@ -331,24 +373,25 @@ export async function getKits(style: KitStyle, setup: Setup, ownedTypes: Equipme
 /** Optional accessories in the order extra budget goes to them: biggest difference in the cup first. */
 const EXTRA_PRIORITY: Role[] = ["distribution", "puck-screen", "pitcher", "storage", "funnel", "portafilter", "basket"];
 
-/** Main-gear budget levels, cheapest first: [everything else, grinder]. */
-const LEVELS: [Tier, Tier][] = [
-  ["value", "value"],
-  ["value", "mid"],
-  ["mid", "mid"],
-  ["mid", "premium"],
-  ["premium", "premium"],
-];
-const LEVEL_TEXT: Record<Tier, string> = { value: "Value", mid: "Mid-range", premium: "Premium" };
+/** How a budget is shared between main gear: where money shows most in the cup gets most. */
+const WEIGHT: Partial<Record<EquipmentType, number>> = { "espresso-machine": 6, grinder: 3, brewer: 1.2, kettle: 0.6, scale: 0.5 };
+/** Variations on the split to try: machine-led, balanced, grinder-led. */
+const SPLITS: Array<Partial<Record<EquipmentType, number>>> = [{}, { "espresso-machine": 1.5 }, { grinder: 1.8 }, { "espresso-machine": 0.6, grinder: 1.5 }];
+/** Share of the budget held back for accessories before main gear is chosen. */
+const ACCESSORY_RESERVE = 0.08;
 
 const customCache = new Map<string, { at: number; body: CustomKitResponse }>();
 const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 
 /**
- * A kit built to the user's own budget (USD). Main gear first, since that's where money shows in the
- * cup: the highest budget level whose essentials fit. Leftover money then goes to optional accessories,
- * most useful first, as long as the total stays within budget. If even the cheapest compatible kit
- * costs more, that kit is returned and marked over budget.
+ * A kit built to the user's own budget (USD), aiming to use as much of it as it can without going over.
+ *
+ * 1. Main gear: each piece gets a share of the budget (machine most, then grinder, …) and the priciest
+ *    compatible pick within its share. A few splits are tried, with and without all-in-one machines.
+ * 2. Leftover money goes to optional accessories, most useful first, then better versions of tools that
+ *    came in the box.
+ * 3. Top-up: any money still left goes to stepping up one piece of main gear at a time.
+ * If even the cheapest compatible kit costs more than the budget, that kit is returned, marked over budget.
  */
 export async function getCustomKit(style: KitStyle, setup: Setup, ownedTypes: EquipmentType[], exclude: string[], budget: number): Promise<CustomKitResponse> {
   const excluded = new Set(exclude.map((e) => e.toLowerCase()));
@@ -357,47 +400,132 @@ export async function getCustomKit(style: KitStyle, setup: Setup, ownedTypes: Eq
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.body;
   const { scoped, owned } = scope(style, setup, ownedTypes);
 
-  type Plan = { level: [Tier, Tier]; separate: boolean; extras: Role[]; upgrades: boolean };
+  type Plan = { caps: Partial<Record<EquipmentType, number>>; separate: boolean; extras: Role[]; upgrades: boolean };
+  const accTier: Tier = budget >= 3000 ? "mid" : "value";
   const recipe = (p: Plan): Recipe => ({
     id: "custom",
     name: "Your budget",
     tagline: "",
-    base: p.level[0],
-    grinder: p.level[1],
+    base: "value",
+    grinder: "value",
     extras: p.extras,
     separateGrinder: p.separate,
     upgrades: p.upgrades,
-    accessories: p.level[0] === "premium" ? "mid" : undefined,
+    accessories: accTier,
+    caps: p.caps,
   });
   const build = (p: Plan) => buildKit(recipe(p), style, scoped, owned, excluded);
+  type Built = { kit: Kit; plan: Plan };
+  /**
+   * Balanced: a separate grinder costs at least 30% of the espresso machine (up to $1,000), since the
+   * grinder shows in the cup more than the machine. Stops "spend the budget" pairing a top machine with
+   * an entry-level grinder.
+   */
+  const balanced = (k: Kit) => {
+    const price = (t: EquipmentType) => k.items.find((i) => i.type === t)?.product.price?.amount;
+    const machine = price("espresso-machine");
+    const grinder = price("grinder");
+    return !machine || !grinder || grinder >= Math.min(machine * 0.3, 1000);
+  };
+  const fits = (k: Kit | null): k is Kit => !!k && k.total.amount <= budget && balanced(k);
 
-  // 1. Main gear: the priciest essentials-only kit that fits, across budget levels, with and without
-  // an all-in-one machine (a machine with a grinder built in vs a separate grinder).
-  let best: { kit: Kit; plan: Plan } | undefined;
-  let cheapest: { kit: Kit; plan: Plan } | undefined;
-  for (const level of LEVELS) {
+  // Main gear this kit may need, given what they own and how they brew.
+  const espresso = style !== "filter";
+  const filter = style !== "espresso";
+  const slots = (["espresso-machine", "grinder", "brewer", "kettle", "scale"] as EquipmentType[]).filter(
+    (t) => !owned.has(t) && (t === "espresso-machine" ? espresso : t === "brewer" || t === "kettle" ? filter : true),
+  );
+  const capsFor = (split: Partial<Record<EquipmentType, number>>) => {
+    const w = (t: EquipmentType) => (WEIGHT[t] ?? 1) * (split[t] ?? 1);
+    const sum = slots.reduce((s, t) => s + w(t), 0) || 1;
+    const caps: Partial<Record<EquipmentType, number>> = {};
+    for (const t of slots) caps[t] = (budget * (1 - ACCESSORY_RESERVE) * w(t)) / sum;
+    return caps;
+  };
+
+  // Also try each real price point of the main piece (machine, else grinder): it takes exactly that
+  // much, and the rest of the budget goes to the other gear, either by weight or mostly to the next
+  // most important piece (usually the grinder). This finds e.g. a top machine with a grinder that just
+  // fits, which fixed percentage splits step over.
+  const bySize = [...slots].sort((a, b) => (WEIGHT[b] ?? 1) - (WEIGHT[a] ?? 1));
+  const [lead, second] = bySize;
+  const leadCaps = (price: number, favourSecond: boolean) => {
+    const left = budget - price;
+    const rest = slots.filter((t) => t !== lead);
+    const caps: Partial<Record<EquipmentType, number>> = { [lead]: price };
+    if (favourSecond && second) {
+      caps[second] = left * 0.85;
+      const others = rest.filter((t) => t !== second);
+      const sum = others.reduce((n, t) => n + (WEIGHT[t] ?? 1), 0) || 1;
+      for (const t of others) caps[t] = (left * 0.15 * (WEIGHT[t] ?? 1)) / sum;
+    } else {
+      const sum = rest.reduce((n, t) => n + (WEIGHT[t] ?? 1), 0) || 1;
+      for (const t of rest) caps[t] = (left * (1 - ACCESSORY_RESERVE) * (WEIGHT[t] ?? 1)) / sum;
+    }
+    return caps;
+  };
+  const leadPrices: number[] = [];
+  if (lead && slots.length > 1) {
+    const pool = (curated[lead] ?? []).filter((c) => c.focus.includes(style));
+    for (let k = 0; k < pool.length; k += 6) {
+      const batch = await Promise.all(
+        pool.slice(k, k + 6).map(async (c) => bestOffer(listingsFor(c.brand, c.model, lead, (await searchCatalog(c.brand, c.model, undefined, 8)).results), lead)?.price?.amount),
+      );
+      for (const price of batch) {
+        // Worth trying: within budget, at least a quarter of it, and not within 3% of one already listed.
+        if (price && price <= budget && price >= budget * 0.25 && !leadPrices.some((q) => Math.abs(q - price) / price < 0.03)) leadPrices.push(price);
+      }
+    }
+  }
+  const capSets = [...SPLITS.map(capsFor), ...leadPrices.flatMap((price) => [leadCaps(price, false), leadCaps(price, true)])];
+
+  // 1. Main gear, essentials only.
+  let best: Built | undefined;
+  let cheapest: Built | undefined;
+  for (const caps of capSets) {
     for (const separate of [false, true]) {
-      const plan: Plan = { level, separate, extras: [], upgrades: false };
+      const plan: Plan = { caps, separate, extras: [], upgrades: false };
       const kit = await build(plan);
       if (!kit) continue;
       if (!cheapest || kit.total.amount < cheapest.kit.total.amount) cheapest = { kit, plan };
-      if (kit.total.amount <= budget && (!best || kit.total.amount > best.kit.total.amount)) best = { kit, plan };
+      if (fits(kit) && (!best || kit.total.amount > best.kit.total.amount)) best = { kit, plan };
     }
+  }
+  // Nothing fits within the shares: try the lowest-priced gear outright before calling it over budget.
+  let loose: Built | undefined;
+  if (!best) {
+    for (const separate of [false, true]) {
+      const plan: Plan = { caps: Object.fromEntries(slots.map((t) => [t, 0])), separate, extras: [], upgrades: false };
+      const kit = await build(plan);
+      if (!kit) continue;
+      if (!cheapest || kit.total.amount < cheapest.kit.total.amount) cheapest = { kit, plan };
+      if (fits(kit) && (!best || kit.total.amount > best.kit.total.amount)) best = { kit, plan };
+      if (kit.total.amount <= budget && (!loose || kit.total.amount > loose.kit.total.amount)) loose = { kit, plan };
+    }
+    best ??= loose;
   }
   if (!cheapest) return { budget, kit: null, overBudget: false };
 
-  // 2. Leftover money: optional accessories one at a time, most useful first, then better versions of
-  // tools that came in the box. Anything that would push the total over is skipped.
-  let chosen = best ?? cheapest;
+  let chosen: Built = best ?? cheapest;
   if (best) {
-    const steps: Array<(p: Plan) => Plan> = [
-      ...EXTRA_PRIORITY.map((r) => (p: Plan) => ({ ...p, extras: [...p.extras, r] })),
-      (p: Plan) => ({ ...p, upgrades: true }),
-    ];
-    for (const step of steps) {
-      const plan = step(chosen.plan);
+    // Once a kit is chosen, later steps only need to stay within budget and no less balanced.
+    const wasBalanced = balanced(chosen.kit);
+    const tryPlan = async (plan: Plan) => {
       const kit = await build(plan);
-      if (kit && kit.total.amount <= budget && kit.items.length > chosen.kit.items.length) chosen = { kit, plan };
+      if (kit && kit.total.amount <= budget && (balanced(kit) || !wasBalanced) && kit.total.amount > chosen.kit.total.amount) chosen = { kit, plan };
+    };
+    // 2. Accessories, most useful first, then upgrades on tools that came in the box.
+    for (const r of EXTRA_PRIORITY) await tryPlan({ ...chosen.plan, extras: [...chosen.plan.extras, r] });
+    await tryPlan({ ...chosen.plan, upgrades: true });
+    // 3. Top-up: give what's left to one piece of main gear at a time, biggest first.
+    for (let pass = 0; pass < 2; pass++) {
+      for (const t of [...slots].sort((a, b) => (WEIGHT[b] ?? 1) - (WEIGHT[a] ?? 1))) {
+        const item = chosen.kit.items.find((i) => i.type === t);
+        if (!item) continue;
+        const left = budget - chosen.kit.total.amount;
+        if (left < 20) break;
+        await tryPlan({ ...chosen.plan, caps: { ...chosen.plan.caps, [t]: (item.product.price?.amount ?? 0) + left } });
+      }
     }
   }
   const overBudget = !best;
@@ -405,21 +533,28 @@ export async function getCustomKit(style: KitStyle, setup: Setup, ownedTypes: Eq
   // Same shape as the other kits (items, fit checks, works-together, notes), with budget wording.
   const kit: Kit = { ...chosen.kit, notes: [...chosen.kit.notes] };
   const total = kit.total.amount;
-  const [base, grinder] = chosen.plan.level;
-  const hasGrinder = kit.items.some((i) => i.type === "grinder");
-  const accessoriesOnly = kit.items.every((i) => i.type === "accessory");
+  const main = kit.items.filter((i) => i.type !== "accessory").map((i) => `${i.brand} ${i.model}`);
+  const around = main.length > 2 ? `${main.slice(0, 2).join(", ")} and more` : main.join(" and ");
   kit.id = "custom";
   kit.name = "Your budget";
   kit.tagline = overBudget
     ? `The lowest-priced compatible kit we can build is ${usd(total)}, over your ${usd(budget)} budget.`
-    : accessoriesOnly
-      ? `The most useful tools for your setup, within ${usd(budget)}.`
-      : `${LEVEL_TEXT[base]} gear${hasGrinder && grinder !== base ? ` with a ${LEVEL_TEXT[grinder].toLowerCase()} grinder` : ""}, chosen to fit ${usd(budget)}.`;
+    : main.length
+      ? `Built around the ${around}, to make the most of ${usd(budget)}.`
+      : `The most useful tools for your setup, within ${usd(budget)}.`;
   kit.notes.unshift(
     overBudget
       ? `Over budget by ${usd(total - budget)}. Untick items you can do without, or raise your budget.`
-      : `${usd(total)} of your ${usd(budget)} budget${budget - total >= 1 ? `, with ${usd(budget - total)} to spare` : ""}.`,
+      : `${usd(total)} of your ${usd(budget)} budget (${Math.round((total / budget) * 100)}%)${budget - total >= 1 ? `, with ${usd(budget - total)} to spare` : ""}.`,
   );
+  // Well under budget even after topping up: the top of our range is cheaper than their budget.
+  if (!overBudget && total < budget * 0.85) {
+    kit.notes.splice(
+      1,
+      0,
+      `This is the top of our range for ${owned.size ? "what your setup still needs" : "this kind of setup"}: spending more wouldn't buy a better kit from our picks.`,
+    );
+  }
   const body: CustomKitResponse = { budget, kit, overBudget };
   customCache.set(key, { at: Date.now(), body });
   return body;
