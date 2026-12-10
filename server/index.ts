@@ -3,6 +3,7 @@ import type { EquipmentType } from "../src/types/equipment.ts";
 import type { BrewFocus, Tier } from "../src/types/picks.ts";
 import type { Setup } from "../src/lib/compat/types.ts";
 import { channel3Configured } from "./providers/channel3.ts";
+import { shopifyKeyConfigured } from "./providers/shopifyAuth.ts";
 import { searchCatalog } from "./catalog.ts";
 import { curated, getPicks, orderFor } from "./picks.ts";
 import type { Want } from "../src/lib/compat/types.ts";
@@ -122,7 +123,7 @@ createServer(async (req, res) => {
     }
 
     if (url.pathname === "/api/health") {
-      return send(res, 200, { ok: true, channel3: channel3Configured() ? "configured" : "missing CHANNEL3_API_KEY" });
+      return send(res, 200, { ok: true, channel3: channel3Configured() ? "configured" : "missing CHANNEL3_API_KEY", shopify: shopifyKeyConfigured() ? "api key" : "keyless" });
     }
 
     if (!url.pathname.startsWith("/api/") && serveStatic(req, res, url.pathname)) return;
@@ -134,5 +135,5 @@ createServer(async (req, res) => {
   }
 }).listen(PORT, HOST, () => {
   const site = hasBuiltSite() ? " + site from dist/" : "";
-  console.log(`API${site} on http://localhost:${PORT}  (Channel3: ${channel3Configured() ? "on" : "off — set CHANNEL3_API_KEY"})`);
+  console.log(`API${site} on http://localhost:${PORT}  (Channel3: ${channel3Configured() ? "on" : "off — set CHANNEL3_API_KEY"}; Shopify: ${shopifyKeyConfigured() ? "API key" : "keyless — set SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET"})`);
 });

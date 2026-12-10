@@ -1,22 +1,27 @@
 import { sellerName } from "../../src/lib/english.ts";
 import type { CatalogProduct, OptionChoice, ProductOption } from "../../src/types/catalog.ts";
 import { createThrottle, RateLimitError } from "../throttle.ts";
+import { dropShopifyToken, shopifyKeyConfigured, shopifyToken } from "./shopifyAuth.ts";
 import { MARKET } from "../../src/lib/market.ts";
 
 /**
  * Shopify Global Catalog (UCP MCP server). The older REST Catalog API is deprecated.
  * Docs: https://shopify.dev/docs/agents/catalog/global-catalog
- * Search works without a key at low rate limits.
+ * Works without a key at low rate limits; with SHOPIFY_CLIENT_ID / SHOPIFY_CLIENT_SECRET (see
+ * shopifyAuth.ts) calls carry an API token and may run faster.
  */
 const ENDPOINT = "https://catalog.shopify.com/api/ucp/mcp";
-// Your agent's UCP profile URL. Defaults to Shopify's example profile, which is fine for development;
-// host your own profile before going to production.
-const PROFILE =
-  process.env.SHOPIFY_UCP_PROFILE_URL ??
-  "https://shopify.dev/ucp/agent-profiles/examples/2026-08-25/valid-with-capabilities.json";
+// Brewbench's UCP agent profile (public/ucp-profile.json), which Shopify fetches on each call. Until it's
+// reachable (before the first deploy that includes it) calls fall back to Shopify's example profile.
+const PROFILE = process.env.SHOPIFY_UCP_PROFILE_URL ?? "https://brewbench-production.up.railway.app/ucp-profile.json";
+const EXAMPLE_PROFILE = "https://shopify.dev/ucp/agent-profiles/examples/2026-08-25/valid-with-capabilities.json";
+let profile = PROFILE;
+let profileRetryAt = 0;
 
-// Keyless access has low rate limits: at most 2 requests in flight, spaced out, retried on 429.
-const throttle = createThrottle({ concurrency: 2, minGapMs: 350, retries: 3 });
+// With an API key the token allows 5 catalog calls a second; keyless limits are lower and unpublished.
+const throttle = shopifyKeyConfigured()
+  ? createThrottle({ concurrency: 4, minGapMs: 210, retries: 3 })
+  : createThrottle({ concurrency: 2, minGapMs: 350, retries: 3 });
 
 interface ShopifyProduct {
   id: string;
@@ -89,32 +94,58 @@ function shipping(v: Variant | undefined): Pick<CatalogProduct, "shipsToBuyer" |
   return { shipsToBuyer: ship.length > 0, ...(cheapest ? { shippingCost: major(cheapest) } : {}) };
 }
 
+/**
+ * One catalog tool call: with the API token when there is one (a new one once if Shopify says it
+ * expired), and with our agent profile, or the example one if Shopify can't fetch ours.
+ */
+async function callCatalog(name: string, catalog: Record<string, unknown>, signal: AbortSignal, what: string) {
+  if (profile !== PROFILE && Date.now() > profileRetryAt) profile = PROFILE; // try ours again now and then
+  for (let attempt = 0; ; attempt++) {
+    const token = await shopifyToken();
+    const res = await fetch(ENDPOINT, {
+      method: "POST",
+      signal,
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name, arguments: { meta: { "ucp-agent": { profile } }, catalog } },
+      }),
+    });
+    if (res.status === 429) throw new RateLimitError(Number(res.headers.get("retry-after")) * 1000 || 0);
+    if (res.status === 401 && token && attempt === 0) {
+      dropShopifyToken();
+      continue;
+    }
+    if (res.status === 422 && profile !== EXAMPLE_PROFILE && attempt < 2) {
+      const text = await res.text();
+      if (/UCP discovery failed/i.test(text)) {
+        console.warn(`[shopify] couldn't load our agent profile (${profile}); using Shopify's example profile for an hour`);
+        profile = EXAMPLE_PROFILE;
+        profileRetryAt = Date.now() + 60 * 60 * 1000;
+        continue;
+      }
+      throw new Error(`Shopify ${what} 422`);
+    }
+    if (!res.ok) throw new Error(`Shopify ${what} ${res.status}`);
+    const json = await res.json();
+    if (json.error) throw new Error(`Shopify ${what}: ${json.error.message ?? "error"}`);
+    return json;
+  }
+}
+
 export function searchShopify(query: string, signal: AbortSignal): Promise<Omit<CatalogProduct, "matchScore">[]> {
   return throttle(() => searchShopifyOnce(query, signal));
 }
 
 async function searchShopifyOnce(query: string, signal: AbortSignal): Promise<Omit<CatalogProduct, "matchScore">[]> {
-  const res = await fetch(ENDPOINT, {
-    method: "POST",
+  const json = await callCatalog(
+    "search_catalog",
+    { query, context: { address_country: MARKET.country }, pagination: { limit: 10 }, view: "compact" },
     signal,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: {
-        name: "search_catalog",
-        arguments: {
-          meta: { "ucp-agent": { profile: PROFILE } },
-          catalog: { query, context: { address_country: MARKET.country }, pagination: { limit: 10 }, view: "compact" },
-        },
-      },
-    }),
-  });
-  if (res.status === 429) throw new RateLimitError(Number(res.headers.get("retry-after")) * 1000 || 0);
-  if (!res.ok) throw new Error(`Shopify catalog ${res.status}`);
-  const json = await res.json();
-  if (json.error) throw new Error(`Shopify catalog: ${json.error.message ?? "error"}`);
+    "catalog",
+  );
   const products: ShopifyProduct[] = json.result?.structuredContent?.products ?? [];
 
   return products.map((p) => {
@@ -147,27 +178,7 @@ export function getShopifyVariant(productId: string, select: OptionChoice[], sig
 }
 
 async function getVariantOnce(productId: string, select: OptionChoice[], signal: AbortSignal): Promise<VariantFields | undefined> {
-  const res = await fetch(ENDPOINT, {
-    method: "POST",
-    signal,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: {
-        name: "get_product",
-        arguments: {
-          meta: { "ucp-agent": { profile: PROFILE } },
-          catalog: { id: productId, selected: select, context: { address_country: MARKET.country } },
-        },
-      },
-    }),
-  });
-  if (res.status === 429) throw new RateLimitError(Number(res.headers.get("retry-after")) * 1000 || 0);
-  if (!res.ok) throw new Error(`Shopify product ${res.status}`);
-  const json = await res.json();
-  if (json.error) throw new Error(`Shopify product: ${json.error.message ?? "error"}`);
+  const json = await callCatalog("get_product", { id: productId, selected: select, context: { address_country: MARKET.country } }, signal, "product");
   const variants: Variant[] = json.result?.structuredContent?.product?.variants ?? [];
   // Only a variant that really carries every chosen option counts.
   const v = variants.find((v) => select.every((s) => v.options?.some((o) => o.name === s.name && o.label === s.label)));
