@@ -6,7 +6,6 @@ import { formatPrice } from "@/lib/format";
 import { isPlausiblePrice } from "@/lib/plausible";
 import type { EquipmentItem } from "@/types/equipment";
 import { ProductImage } from "./ProductImage";
-import { sourceLabel } from "./ProductMatches";
 import { specChips } from "./specChips";
 import { english, sellerName } from "@/lib/english";
 
@@ -110,7 +109,7 @@ export function EquipmentCard({ item, onRemove, onEdit }: { item: EquipmentItem;
           rel="noopener noreferrer"
           className="mx-2 mt-auto inline-flex items-center gap-1 self-start text-sm font-medium text-crema hover:text-crema-deep"
         >
-          View product{p.seller ? ` at ${sellerName(p.seller, p.url)}` : ""} via {sourceLabel[p.source]}
+          View product{p.seller ? ` at ${sellerName(p.seller, p.url)}` : ""}
           <ArrowUpRight size={16} aria-hidden />
         </a>
       )}

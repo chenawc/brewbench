@@ -4,7 +4,8 @@ import type { CustomKitResponse, Kit, KitItem, KitStyle, KitsResponse } from "..
 import type { AccessorySpec, AnySpec, Fit, Setup } from "../src/lib/compat/types.ts";
 import { evaluate, isCompatible } from "../src/lib/compat/evaluate.ts";
 import { searchCatalog } from "./catalog.ts";
-import { bestOffer, curated, specFor, type Curated } from "./picks.ts";
+import { bestOffer, curated, offersFor, specFor, type Curated } from "./picks.ts";
+import { storeCount } from "../src/lib/offers.ts";
 import { listingsFor } from "./listingCheck.ts";
 import { withVariants } from "./variants.ts";
 import { inTheBox, listInBox, type InTheBox } from "../src/lib/compat/included.ts";
@@ -98,6 +99,7 @@ interface Chosen {
   c: Curated;
   spec: AnySpec;
   product: KitItem["product"];
+  stores?: number;
 }
 
 /** The user's setup plus kit items chosen so far (accessories don't change compatibility of others). */
@@ -156,18 +158,21 @@ async function fill(
   };
 
   const role_ = role ? ROLE_LABEL[role] : TYPE_LABEL[type] ?? type;
+  // The variant to order (e.g. the 53.3 mm tamper) at its lowest price, and how many stores sell it.
   const lookup = async (c: Curated, fit: Fit) => {
     const { results } = await searchCatalog(c.brand, c.model, undefined, 8);
-    return bestOffer(await withVariants(listingsFor(c.brand, c.model, type, results), fit.want), type);
+    const listings = await withVariants(listingsFor(c.brand, c.model, type, results), fit.want);
+    const product = bestOffer(listings, type);
+    return product ? { product, stores: storeCount(offersFor(listings, type)) } : undefined;
   };
 
   // Budget kits: price every compatible candidate, then take the priciest within the cap (the best fit
   // among near-equal prices), or the cheapest if nothing is within it.
   if (cap !== undefined) {
-    const priced: Array<{ c: Curated; spec: AnySpec; fit: Fit; product: NonNullable<Chosen["product"]>; price: number }> = [];
+    const priced: Array<{ c: Curated; spec: AnySpec; fit: Fit; product: NonNullable<Chosen["product"]>; stores: number; price: number }> = [];
     for (let k = 0; k < ranked.length; k += 6) {
-      const batch = await Promise.all(ranked.slice(k, k + 6).map(async (r) => ({ ...r, product: await lookup(r.c, r.fit) })));
-      for (const b of batch) if (b.product?.price) priced.push({ ...b, product: b.product, price: b.product.price.amount });
+      const batch = await Promise.all(ranked.slice(k, k + 6).map(async (r) => ({ ...r, found: await lookup(r.c, r.fit) })));
+      for (const b of batch) if (b.found?.product.price) priced.push({ ...b, product: b.found.product, stores: b.found.stores, price: b.found.product.price.amount });
     }
     const usable = preferClean(priced);
     if (!usable.length) return undefined;
@@ -175,16 +180,14 @@ async function fill(
     const pick = within.length
       ? within.filter((p) => p.price >= within[0].price * 0.95).sort((a, b) => b.fit.score - a.fit.score)[0]
       : usable.sort((a, b) => a.price - b.price)[0];
-    return { type, role: role_, c: pick.c, spec: pick.spec, product: pick.product };
+    return { type, role: role_, c: pick.c, spec: pick.spec, product: pick.product, stores: pick.stores };
   }
 
   // Without a cap: clean picks first, in rank order; cautioned ones only after them (never for filters).
   const ordered = [...preferClean(ranked), ...(noFallback ? [] : ranked.filter((r) => cautioned(r.fit)))];
   for (const { c, spec, fit } of [...new Set(ordered)].slice(0, 4)) {
-    const { results } = await searchCatalog(c.brand, c.model, undefined, 8);
-    // The variant to order (e.g. the 53.3 mm tamper), from a store that sells it.
-    const product = bestOffer(await withVariants(listingsFor(c.brand, c.model, type, results), fit.want), type);
-    if (product?.price) return { type, role: role ? ROLE_LABEL[role] : TYPE_LABEL[type] ?? type, c, spec, product };
+    const found = await lookup(c, fit);
+    if (found?.product.price) return { type, role: role_, c, spec, product: found.product, stores: found.stores };
   }
   return undefined;
 }
@@ -271,7 +274,7 @@ async function buildKit(recipe: Recipe, style: KitStyle, setup: Setup, owned: Se
   for (const ch of chosen) {
     const fit = evaluate(ch.spec, withChosen(setup, chosen, ch), style);
     if (!isCompatible(fit)) return null; // never ship a kit that conflicts with itself
-    items.push({ type: ch.type, role: ch.role, brand: ch.c.brand, model: ch.c.model, tier: ch.c.tier, why: ch.c.why, product: ch.product, fit });
+    items.push({ type: ch.type, role: ch.role, brand: ch.c.brand, model: ch.c.model, tier: ch.c.tier, why: ch.c.why, product: ch.product, stores: ch.stores, fit });
     const reason = fit.checks.find((c) => c.critical && c.status === "pass");
     if (reason && worksTogether.length < 6) worksTogether.push(`${ch.c.brand} ${ch.c.model}: ${reason.text}`);
     // Size-to-order notes, unless the compatibility reason above already says it.

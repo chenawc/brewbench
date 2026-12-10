@@ -7,8 +7,9 @@ import { cartId, type CartItem } from "@/types/cart";
 import { useCart } from "@/hooks/useCart";
 import { Card, buttonStyles } from "@/components/ui";
 import { ProductImage } from "@/components/equipment/ProductImage";
-import { sourceLabel } from "@/components/equipment/ProductMatches";
 import { formatPrice } from "@/lib/format";
+import { looksForeign } from "@/lib/market";
+import { priceStanding } from "@/lib/offers";
 import { cn } from "@/lib/cn";
 import { tierLabel } from "./tiers";
 import { FitBadge, FitDetails } from "./FitDetails";
@@ -74,6 +75,7 @@ export function PickCard({ pick, n, icon, type, swapFor }: PickCardProps) {
             </span>
           )}
         </div>
+        <PriceStanding offers={pick.offers ?? []} chosen={p} />
         <Rating rating={pick.rating} />
         <OrderOptions order={p.order} want={pick.fit.want} className="pt-1" />
         <p className="pt-1 text-sm">
@@ -116,7 +118,7 @@ export function PickCard({ pick, n, icon, type, swapFor }: PickCardProps) {
         >
           {p.seller ? `See it at ${p.seller}` : "View product"}
           <ArrowUpRight size={16} aria-hidden />
-          <span className="sr-only">(opens in a new tab, via {sourceLabel[p.source]})</span>
+          <span className="sr-only">(opens in a new tab)</span>
         </a>
       )}
     </Card>
@@ -126,26 +128,47 @@ export function PickCard({ pick, n, icon, type, swapFor }: PickCardProps) {
 /** Fewer reviews than this and we say so, rather than let a perfect 5.0 from 3 people look solid. */
 const FEW_REVIEWS = 20;
 
-/** "★ 4.7 · 1,240 reviews · 5 retailers", combined across retailers. */
+/**
+ * Where this store's price stands: "Lowest price of 8 stores · Best Buy", "$20 above the lowest of
+ * 8 stores · Seattle Coffee Gear" (when the shopper chose another store), or "Only at SharkNinja".
+ */
+function PriceStanding({ offers, chosen }: { offers: CatalogProduct[]; chosen: CatalogProduct }) {
+  if (!chosen.price) return null;
+  const { stores, lowest, over } = priceStanding(offers, chosen);
+  const store = chosen.seller ?? "this store";
+  const extra = [chosen.condition?.toLowerCase(), looksForeign(chosen) ? "ships from abroad" : undefined].filter(Boolean);
+  const tail = extra.length ? ` · ${extra.join(" · ")}` : "";
+  if (stores <= 1) return <p className="text-xs text-roast">Only at <span className="font-medium text-espresso">{store}</span>{tail}</p>;
+  return (
+    <p className="text-xs text-roast">
+      {lowest ? (
+        <span className="font-medium text-[#4d6649] dark:text-sage">Lowest price of {stores} stores</span>
+      ) : (
+        <span>
+          <span className="num">{formatPrice(over, chosen.price.currency)}</span> above the lowest of {stores} stores
+        </span>
+      )}
+      {" · "}
+      <span className="font-medium text-espresso">{store}</span>
+      {tail}
+    </p>
+  );
+}
+
+/** "★ 4.7 · 1,240 reviews", combined across stores. */
 function Rating({ rating }: { rating?: PickRating }) {
   if (!rating) return <p className="text-xs text-roast/80">No buyer ratings in our catalogs yet</p>;
-  const { value, count, retailers } = rating;
+  const { value, count } = rating;
   const few = count < FEW_REVIEWS;
   return (
     <p
       className="flex flex-wrap items-center gap-x-1.5 text-xs text-roast"
-      aria-label={`Rated ${value.toFixed(1)} out of 5 from ${count} reviews at ${retailers} ${retailers === 1 ? "retailer" : "retailers"}${few ? ", few reviews" : ""}`}
+      aria-label={`Rated ${value.toFixed(1)} out of 5 from ${count} reviews${few ? ", few reviews" : ""}`}
     >
       <Star size={14} className="fill-honey text-honey" aria-hidden />
       <span className="num font-semibold text-espresso">{value.toFixed(1)}</span>
       <span aria-hidden>·</span>
       <span className="num">{count.toLocaleString()} {count === 1 ? "review" : "reviews"}</span>
-      {retailers > 1 && (
-        <>
-          <span aria-hidden>·</span>
-          <span>{retailers} retailers</span>
-        </>
-      )}
       {few && <span className="rounded-full bg-oat px-2 py-0.5 text-[11px]">Few reviews</span>}
     </p>
   );

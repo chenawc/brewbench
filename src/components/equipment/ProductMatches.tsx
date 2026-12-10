@@ -9,7 +9,6 @@ import { cn } from "@/lib/cn";
 import { ProductImage } from "./ProductImage";
 import { english } from "@/lib/english";
 
-export const sourceLabel: Record<CatalogProduct["source"], string> = { shopify: "Shopify", channel3: "Channel3" };
 
 interface Props {
   status: "idle" | "loading" | "done" | "error";

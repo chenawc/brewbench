@@ -15,6 +15,8 @@ export interface KitItem {
   tier: Tier;
   why: string;
   product: CatalogProduct;
+  /** How many stores sell it; product is the lowest-priced of them (new, from a US store). */
+  stores?: number;
   /** Checked against what the user owns plus every other item in this kit. */
   fit: Fit;
 }

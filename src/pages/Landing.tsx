@@ -12,10 +12,21 @@ const exampleChecks = [
   { ok: false, text: "Hopper-fed: convenient if you mostly drink one coffee." },
 ];
 
+// Measured across the curated picks in December 2026 (new, from US stores): 273 stores in all,
+// 4.6 per pick on average. Re-measure before raising these.
+const STORE_COUNT = "270+";
+
+// Illustrative prices (the card says so); the stores are real ones Brewbench compares.
 const exampleRetailers = [
-  { seller: "Coffee specialist", price: "$649" },
-  { seller: "Kitchen store", price: "$629", best: true },
-  { seller: "Open box", price: "$559", tag: "Open box" },
+  { seller: "Whole Latte Love", price: "$649" },
+  { seller: "Seattle Coffee Gear", price: "$629", best: true },
+  { seller: "Best Buy", price: "$559", tag: "Open box" },
+];
+
+// Stores that turn up most often in our listings (Dec 2026).
+const stores = [
+  "Whole Latte Love", "Seattle Coffee Gear", "Sur La Table", "Williams Sonoma", "Clive Coffee", "Target",
+  "Best Buy", "Crate & Barrel", "iDrinkCoffee.com", "Chris' Coffee", "Cook's Warehouse", "Breville",
 ];
 
 const steps = [
@@ -70,7 +81,7 @@ function Hero() {
         <h1 className="display max-w-xl">Buy the gear that fits what you already own.</h1>
         <p className="mt-6 max-w-lg text-lg text-roast">
           Tell us your machine and grinder. Brewbench checks every pick against them, shows honest takes and real buyer
-          ratings, and compares prices across retailers, at any budget.
+          ratings, and compares prices across {STORE_COUNT} stores, so you can buy wherever it's cheapest.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Link to="/my-equipment" className={buttonStyles({ size: "lg" })}>
@@ -81,7 +92,7 @@ function Hero() {
           </Link>
         </div>
         <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-roast">
-          {["100+ hand-picked models", "Compatibility checked", "Prices from several retailers"].map((t) => (
+          {["100+ hand-picked models", "Compatibility checked", `Prices from ${STORE_COUNT} stores`].map((t) => (
             <li key={t} className="flex items-center gap-1.5">
               <Check size={15} className="text-sage" strokeWidth={2.5} aria-hidden />
               {t}
@@ -168,7 +179,7 @@ function Features() {
         <Feature
           icon={Star}
           title="Honest takes and real ratings"
-          body="Every pick comes with a one-line verdict, trade-offs included, and buyer ratings combined across retailers."
+          body="Every pick comes with a one-line verdict, trade-offs included, and buyer ratings combined across stores."
         >
           <div className="rounded-md bg-milk p-4 shadow-card">
             <div className="flex items-baseline justify-between gap-3">
@@ -187,15 +198,16 @@ function Features() {
 
         <Feature
           icon={Store}
-          title="Compare retailers in one place"
-          body="See who sells it, new or open box, and pick where to buy. Listings that are really parts or accessories are filtered out."
+          title="Compare stores in one place"
+          body="Each pick is sold by 4 to 5 stores on average. See every store's price with shipping, new or open box, and buy wherever you like. Listings that are really parts or accessories are filtered out."
         >
           <div className="rounded-md bg-milk p-2 shadow-card">
+            <p className="eyebrow px-2.5 pb-1 pt-1">Example prices</p>
             <ul className="space-y-1">
               {exampleRetailers.map((r) => (
                 <li key={r.seller} className={cn("flex items-center gap-2 rounded-sm px-2.5 py-2 text-sm", r.best && "bg-oat/70")}>
                   <span className={cn("grid size-4 place-items-center rounded-full border-2", r.best ? "border-crema bg-crema" : "border-foam")} aria-hidden />
-                  <span className="min-w-0 flex-1 truncate">{r.seller}</span>
+                  <span className="min-w-0 flex-1">{r.seller}</span>
                   {r.tag && <span className="rounded-full bg-honey/25 px-2 py-0.5 text-[11px] font-medium text-[#7a5a12] dark:text-honey">{r.tag}</span>}
                   {r.best && <span className="rounded-full bg-sage/15 px-2 py-0.5 text-[11px] font-medium text-[#4d6649] dark:text-sage">Best price</span>}
                   <span className="num">{r.price}</span>
@@ -322,6 +334,16 @@ function BrandBand() {
             {brands.map((b) => (
               <li key={b} className="font-display text-xl text-espresso/85 sm:text-2xl">
                 {b}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="mt-10 border-t border-espresso/10 pt-8">
+          <p className="eyebrow">Prices from {STORE_COUNT} stores, including</p>
+          <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2" aria-label="Some of the stores we compare">
+            {stores.map((st) => (
+              <li key={st} className="text-base font-medium text-espresso/80 sm:text-lg">
+                {st}
               </li>
             ))}
           </ul>

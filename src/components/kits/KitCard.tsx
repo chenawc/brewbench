@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Check, ChevronDown, ShieldCheck, ShoppingBag, Ruler } from "lucide-react";
-import type { Kit } from "@/types/kits";
+import type { Kit, KitItem } from "@/types/kits";
+import { looksForeign } from "@/lib/market";
 import { cartId, type CartItem } from "@/types/cart";
 import { useCart } from "@/hooks/useCart";
 import { equipmentTypeById } from "@/data/equipmentTypes";
@@ -81,6 +82,7 @@ export function KitCard({ kit, highlight, onAdded }: { kit: Kit; highlight?: boo
         <div className="text-right">
           <p className="eyebrow">Kit total</p>
           <p className="num font-display text-3xl">{formatPrice(kit.total.amount, kit.total.currency)}</p>
+          <KitStores kit={kit} />
         </div>
       </header>
 
@@ -135,6 +137,7 @@ export function KitCard({ kit, highlight, onAdded }: { kit: Kit; highlight?: boo
                     {i.brand} {i.model}
                   </span>
                   <span className="block truncate text-xs text-roast">{i.why}</span>
+                  <StoreLine item={i} />
                   {/* The size to order (and other choices), not just in "Why these work together". */}
                   <OrderOptions order={i.product.order} want={i.fit.want} className="mt-1.5" />
                 </span>
@@ -220,5 +223,37 @@ export function KitCard({ kit, highlight, onAdded }: { kit: Kit; highlight?: boo
         )}
       </footer>
     </article>
+  );
+}
+
+/** "Best Buy · lowest of 8 stores": where each item comes from, and that it's the lowest price we found. */
+function StoreLine({ item }: { item: KitItem }) {
+  const store = item.product.seller;
+  if (!store) return null;
+  const n = item.stores ?? 1;
+  // Refurbished or from abroad only when no US store has it new, so it isn't "the lowest" of anything.
+  const caveat = item.product.condition?.toLowerCase() ?? (looksForeign(item.product) ? "ships from abroad" : undefined);
+  return (
+    <span className="mt-0.5 block text-xs text-roast">
+      <span className="font-medium text-espresso">{store}</span>
+      {caveat ? (
+        <span> · {caveat}</span>
+      ) : n > 1 ? (
+        <span className="text-[#4d6649] dark:text-sage"> · lowest of {n} stores</span>
+      ) : (
+        <span> · only store selling it</span>
+      )}
+    </span>
+  );
+}
+
+/** Under the kit total: each item is at its lowest price, and how many different stores that means. */
+function KitStores({ kit }: { kit: Kit }) {
+  const stores = new Set(kit.items.map((i) => i.product.seller?.toLowerCase()).filter(Boolean)).size;
+  if (!stores) return null;
+  return (
+    <p className="mt-0.5 text-xs text-roast">
+      Lowest price for each item · from {stores} {stores === 1 ? "store" : "stores"}
+    </p>
   );
 }
