@@ -1,5 +1,8 @@
 import { ArrowUpRight } from "lucide-react";
-import { instagramEmbed, videos } from "@/config/videos";
+import { videoEmbed, videosByDate } from "@/config/videos";
+
+const published = (d: string) =>
+  new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 
 /** Supplemental videos, reached from Resources in the side menu. */
 export function Videos() {
@@ -11,30 +14,38 @@ export function Videos() {
         <p className="mt-4 max-w-xl text-lg text-roast">Short clips on brewing and gear. More on the way.</p>
       </header>
       <ul className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-        {videos.map((v) => {
-          const src = instagramEmbed(v.url);
+        {videosByDate().map((v) => {
+          const embed = videoEmbed(v.url);
           return (
             <li key={v.url} className="flex flex-col gap-3">
-              {src && (
+              {embed && (
                 <iframe
-                  src={src}
+                  src={embed.src}
                   title={v.title}
                   loading="lazy"
                   allow="autoplay; encrypted-media; picture-in-picture; clipboard-write"
                   allowFullScreen
-                  className="h-[640px] w-full max-w-[420px] rounded-xl border border-foam bg-milk"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  className={
+                    embed.source === "youtube"
+                      ? "aspect-video w-full rounded-xl border border-foam bg-milk"
+                      : "h-[640px] w-full max-w-[420px] rounded-xl border border-foam bg-milk"
+                  }
                 />
               )}
               <div>
                 <h2 className="font-medium">{v.title}</h2>
-                {v.description && <p className="text-sm text-roast">{v.description}</p>}
+                <p className="text-sm text-roast">
+                  <time dateTime={v.date}>{published(v.date)}</time>
+                  {v.description && <> · {v.description}</>}
+                </p>
                 <a
                   href={v.url}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mt-1 inline-flex items-center gap-1 text-sm text-roast hover:text-espresso"
                 >
-                  Watch on Instagram <ArrowUpRight size={14} aria-hidden />
+                  Watch on {embed?.source === "youtube" ? "YouTube" : "Instagram"} <ArrowUpRight size={14} aria-hidden />
                   <span className="sr-only">(opens in a new tab)</span>
                 </a>
               </div>
