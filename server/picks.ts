@@ -9,6 +9,7 @@ import { evaluate, isCompatible, summarize } from "../src/lib/compat/evaluate.ts
 import { searchCatalog } from "./catalog.ts";
 import { canBuyHere, looksForeign, totalPrice } from "../src/lib/market.ts";
 import { listingsFor } from "./listingCheck.ts";
+import { defaultable, storeHost } from "../src/lib/storeTrust.ts";
 import { withVariants } from "./variants.ts";
 
 /**
@@ -198,7 +199,9 @@ export const curated: Partial<Record<EquipmentType, Curated[]>> = {
     { brand: "ECM", model: "Bottomless Portafilter", tier: "mid", focus: ESP, why: "Solid E61 portafilter from a respected machine maker." },
     { brand: "Rocket", model: "Bottomless Portafilter", tier: "mid", focus: ESP, why: "Heavy, well-made E61 portafilter." },
     { brand: "Profitec", model: "Bottomless Portafilter", tier: "premium", focus: ESP, why: "Modular E61 portafilter with a swappable handle." },
-    { brand: "Breville", model: "Bottomless Portafilter", tier: "premium", focus: ESP, why: "Breville's own, made for its 54 mm machines." },
+    { brand: "Breville", model: "Bottomless Portafilter", tier: "premium", focus: ESP, why: "Breville's own, for its 54 mm and 58 mm machines." },
+    { brand: "Rancilio", model: "Bottomless Portafilter", tier: "mid", focus: ESP, why: "Rancilio's own, for the Silvia and Silvia Pro." },
+    { brand: "La Marzocco", model: "Bottomless Portafilter", tier: "premium", focus: ESP, why: "La Marzocco's own, for the Linea Micra, Mini and GS3." },
     { brand: "MiiR", model: "Coffee Canister", tier: "mid", focus: ALL, why: "Airlock lid pushes out air to keep beans fresh." },
     { brand: "CAFEC", model: "Abaca V60 Filters", tier: "value", focus: FIL, why: "Abaca-fibre papers that drain fast for a sweet, clean cup." },
     { brand: "Hario", model: "V60 Tabbed Filters", tier: "value", focus: FIL, why: "Tabbed papers that are easy to separate and fold." },
@@ -215,7 +218,13 @@ export const curated: Partial<Record<EquipmentType, Curated[]>> = {
  */
 export function bestOffer(all: CatalogProduct[], type: EquipmentType): CatalogProduct | undefined {
   const ranked = buyable(all, type).sort((a, b) => totalPrice(a) - totalPrice(b));
-  return ranked.find((r) => !r.condition && !looksForeign(r)) ?? ranked.find((r) => !r.condition) ?? ranked[0];
+  // A less-known store or an unusually low price is never the default while a trusted offer exists.
+  return (
+    ranked.find((r) => !r.condition && !looksForeign(r) && defaultable(r)) ??
+    ranked.find((r) => !r.condition && !looksForeign(r)) ??
+    ranked.find((r) => !r.condition) ??
+    ranked[0]
+  );
 }
 
 /** Listings a shopper can buy: sane price, priced in their currency, in stock, ships to them. */
@@ -242,7 +251,7 @@ export function combinedRating(all: CatalogProduct[], type: EquipmentType): Pick
 export function offersFor(all: CatalogProduct[], type: EquipmentType): CatalogProduct[] {
   const best = new Map<string, CatalogProduct>();
   for (const r of buyable(all, type)) {
-    const key = `${(r.seller ?? r.url ?? r.id).toLowerCase()}|${r.condition ?? "new"}`;
+    const key = `${storeHost(r)}|${r.condition ?? "new"}`;
     const prev = best.get(key);
     if (!prev || totalPrice(r) < totalPrice(prev)) best.set(key, r);
   }

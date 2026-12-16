@@ -33,6 +33,38 @@ scale → accessories), each candidate checked against owned gear plus the kit s
 against the whole kit. Kits with the same main gear are merged. Add a whole kit or ticked items to the cart; items
 replace same-type cart items.
 
+**Compatibility** (`src/lib/compat/`): every pick and kit item is checked against the user's gear: basket and
+accessory sizes, portafilter mounts, single-wall baskets, paper filter type and size, grinder fineness, scale fit and
+room under the spout, kettles and more. The full rule list is in [docs/compatibility.md](docs/compatibility.md).
+
+**Store trust** (`src/lib/storeTrust.ts`): suspect stores are hidden; less-known stores and unusually low prices are
+tagged and never chosen as the default listing.
+
+## Testing
+
+```bash
+npm run baseline
+```
+
+Run before a launch or major update. It builds the site, starts it locally, and checks the build, the catalog
+audit, the API, 43 equipment scenarios (every Explore set, accessory type and kit, checked by compatibility rules
+written separately from the app's), and the main pages and flows in headless Chrome. It writes a report to
+`tests/baseline/reports/` and exits with an error if anything is blocking. After deploying, test the live site:
+
+```bash
+npm run baseline -- --url https://brewbench-production.up.railway.app
+```
+
+Options, suites and how to add scenarios: [tests/baseline/README.md](tests/baseline/README.md). The catalog audit
+on its own: `node --env-file-if-exists=.env audit/run.ts`.
+
+## Deploying
+
+The site is one Railway service; every push to `main` redeploys
+[brewbench-production.up.railway.app](https://brewbench-production.up.railway.app). Keys (`SHOPIFY_CLIENT_ID`,
+`SHOPIFY_CLIENT_SECRET`, `SHOPIFY_UCP_PROFILE_URL`, `CHANNEL3_API_KEY`) are optional and set in Railway, or in `.env`
+locally.
+
 - Design rules: [DESIGN.md](DESIGN.md)
 - Live style guide: http://localhost:5173/styleguide
 
@@ -47,15 +79,18 @@ src/
     viz/        SpecMeter, FlavorRadar, CompareBars, BudgetDonut, PriceRange
     layout/     Header, Footer, Layout
     ProductCard.tsx
-  pages/        Home, Styleguide
+  pages/        Landing, MyEquipment, Explore, Kits, Videos, Inventory, Styleguide, NotFound
   data/         products.ts (placeholder catalogue, fictional brands)
   types/        product.ts
   lib/          cn, format, viz helpers
   hooks/        useLocalStorage, useCatalogMatches
+  lib/compat/   compatibility specs and rules
 server/
   index.ts      API server: /api/catalog/search, /api/picks?type=&focus=&tier=
   picks.ts      curated picks per type, budget and brew style
   catalog.ts    shared search + daily cache
   providers/    shopify.ts, channel3.ts
   match.ts      match scoring + de-duplication
+audit/          catalog and recommendation audit
+tests/baseline/ baseline tests (npm run baseline)
 ```

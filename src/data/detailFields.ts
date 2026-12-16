@@ -49,6 +49,23 @@ export const detailFields: Partial<Record<EquipmentType, DetailField[]>> = {
         { value: "58", label: "58 mm" },
       ],
     },
+    {
+      key: "portafilter",
+      label: "Portafilter mount",
+      hint: "Only matters for a bottomless portafilter. E61 groups are a round chrome dome with a small lever on top (Rocket, ECM, Lelit, Profitec).",
+      options: [
+        { value: "e61", label: "E61" },
+        { value: "breville-54", label: "Breville 54 mm" },
+        { value: "breville-58", label: "Breville 58 mm" },
+        { value: "gaggia", label: "Gaggia" },
+        { value: "rancilio", label: "Rancilio" },
+        { value: "lamarzocco", label: "La Marzocco" },
+        { value: "delonghi-51", label: "De'Longhi Dedica" },
+        { value: "delonghi-specialista", label: "De'Longhi La Specialista" },
+        { value: "profitec-go", label: "Profitec Go / Move" },
+        { value: "other", label: "Something else" },
+      ],
+    },
   ],
   grinder: [
     {
@@ -95,6 +112,22 @@ export const detailFields: Partial<Record<EquipmentType, DetailField[]>> = {
       ],
     },
     {
+      key: "filterSize",
+      label: "Filter size",
+      hint: "Printed on the dripper or the filter box. Only shown for filters that come in sizes.",
+      options: [
+        { value: "01", label: "01 (1–2 cups)" },
+        { value: "02", label: "02 (1–4 cups)" },
+        { value: "03", label: "03 (1–6 cups)" },
+        { value: "155", label: "155" },
+        { value: "185", label: "185" },
+        { value: "3-cup", label: "3-cup" },
+        { value: "6-cup", label: "6-cup or larger" },
+        { value: "basket", label: "8–12 cup basket" },
+        { value: "cone-4", label: "#4 cone" },
+      ],
+    },
+    {
       key: "builtInGrinder",
       label: "Built-in grinder?",
       hint: "Grind-and-brew machines grind beans for you.",
@@ -113,13 +146,19 @@ export function detailsFromSpec(spec: AnySpec | undefined): Record<string, strin
     case "espresso-machine":
       return spec.format === "super-automatic"
         ? { format: spec.format, builtInGrinder: "yes" }
-        : { format: spec.format, builtInGrinder: spec.builtInGrinder ? "yes" : "no", basketType: spec.basketType, basketSize: String(spec.basketSize) };
+        : {
+            format: spec.format,
+            builtInGrinder: spec.builtInGrinder ? "yes" : "no",
+            basketType: spec.basketType,
+            basketSize: String(spec.basketSize),
+            ...(spec.portafilter !== "unknown" ? { portafilter: spec.portafilter } : {}),
+          };
     case "grinder":
       return { espresso: spec.espresso };
     case "kettle":
       return { gooseneck: spec.gooseneck ? "yes" : "no" };
     case "brewer":
-      return { method: spec.method, filter: spec.filter, builtInGrinder: spec.builtInGrinder ? "yes" : "no" };
+      return { method: spec.method, filter: spec.filter, ...(spec.filterSize ? { filterSize: spec.filterSize } : {}), builtInGrinder: spec.builtInGrinder ? "yes" : "no" };
     default:
       return {};
   }

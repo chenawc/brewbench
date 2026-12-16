@@ -8,6 +8,8 @@
  */
 import type { CatalogProduct, OptionChoice, OrderChoice, ProductOption } from "../types/catalog.ts";
 import type { Want } from "./compat/types.ts";
+import { MOUNT_LABEL, mountIn, mountsIn } from "./compat/mounts.ts";
+import { namedIn } from "./compat/filters.ts";
 import { english, optionName } from "./english.ts";
 
 type Unit = keyof Want["units"];
@@ -51,11 +53,16 @@ export function wantFromLabel(label: string, why: string): Want {
 
 const close = (u: Unit, a: number, b: number) => (u === "mm" ? Math.abs(a - b) < 0.05 : u === "g" ? Math.abs(a - b) < 0.6 : Math.abs(a - b) / b < 0.08);
 
-/** Does this text name the wanted size ("match"), a different one ("other"), or no size at all ("silent")? */
+/**
+ * Does this text name the wanted size ("match"), a different one ("other"), or no size at all ("silent")?
+ * Sizes with units ("58.5 mm") are compared as numbers; sizes without ("02" filter papers) by name.
+ */
 export function sizeIn(text: string, want: Want, bareUnit?: Unit): "match" | "other" | "silent" {
+  const named = want.named ? namedIn(text, want.named) : "silent";
+  if (named === "other") return "other";
   const found = unitsIn(text, bareUnit);
   const asked = (Object.keys(want.units) as Unit[]).filter((u) => found[u]?.length);
-  if (!asked.length) return "silent";
+  if (!asked.length) return named;
   return asked.every((u) => found[u]!.some((n) => close(u, n, want.units[u]!))) ? "match" : "other";
 }
 
@@ -81,11 +88,17 @@ export interface OrderPlan {
 /**
  * Plan what to order from one listing, given what fits (want) and the shopper's country rules.
  * Options with one value, and Shopify's placeholder "Title", are ignored.
+ *
+ * Portafilters (want.mount) must also be the right mount: "58mm Fits Gaggia" is not "58mm Fits E61".
+ * A variant that names another mount never counts; a listing whose title names only another mount is
+ * dropped; when nothing names a mount we keep it but say which mount to choose on the store's page.
  */
 export function planOrder(p: Pick<CatalogProduct, "title" | "options" | "selected">, want?: Want): OrderPlan {
   const order: OrderChoice[] = [];
   const select: OptionChoice[] = [];
   let sized = false;
+  const mount = want?.mount && want.mount !== "unknown" && want.mount !== "other" ? want.mount : undefined;
+  let mountShown = false;
   const current = (name: string) => p.selected?.find((s) => s.name === name)?.label;
 
   for (const o of (p.options ?? []).filter((o: ProductOption) => o.values.length > 1 && !/^title$/i.test(o.name))) {
@@ -95,11 +108,27 @@ export function planOrder(p: Pick<CatalogProduct, "title" | "options" | "selecte
     const shown = (v: string) => english(v) ?? "";
     const values = [...new Set(o.values.map(shown).filter(Boolean))];
     const bare = bareUnitOf(name);
-    const sizes = want ? o.values.map((v) => sizeIn(v, want, bare)) : [];
-    if (want && sizes.some((r) => r !== "silent")) {
+    const mounts = mount ? o.values.map((v) => mountIn(v, mount)) : [];
+    const namesMount = mounts.some((r) => r !== "silent");
+    // Mount options often give the size as a bare number ("Breville 54"); "E61" is a name, not 61 mm.
+    const sizes = want ? o.values.map((v) => (namesMount ? sizeIn(v.replace(/\be-?61\b/gi, ""), want, bare ?? "mm") : sizeIn(v, want, bare))) : [];
+    // A mount we can't check: when the option is a list of mounts, the shopper must choose, not us.
+    if (want?.mount && !mount && o.values.some((v) => mountsIn(v).size)) {
+      sized = mountShown = true;
+      const left = o.values.filter((v) => sizeIn(v.replace(/\be-?61\b/gi, ""), want, bare ?? "mm") !== "other");
+      if (!left.length) return { ok: false, select: [], order: [], refetch: false };
+      // The shopper still chooses the mount, but the link shouldn't open a size that can't fit.
+      if (!left.includes(now)) select.push({ name: o.name, label: left[0] });
+      order.push({ name, label: "", kind: "open", why: "make sure it fits your machine's group", values: [...new Set(left.map(shown).filter(Boolean))] });
+      continue;
+    }
+    if (want && (sizes.some((r) => r !== "silent") || namesMount)) {
       sized = true;
-      const fits = o.values.filter((_, n) => sizes[n] === "match");
+      // When an option names mounts, the mount decides and the size only has to not contradict it
+      // ("Gaggia Dedicated" names no size); otherwise the size must match, as before.
+      const fits = o.values.filter((_, n) => (namesMount ? mounts[n] === "match" && sizes[n] !== "other" : sizes[n] === "match"));
       if (!fits.length) return { ok: false, select: [], order: [], refetch: false };
+      if (namesMount) mountShown = true;
       const label = fits.includes(now) ? now : fits[0];
       select.push({ name: o.name, label });
       order.push({ name, label: shown(label) || want.label, kind: "fit", why: want.why });
@@ -114,7 +143,17 @@ export function planOrder(p: Pick<CatalogProduct, "title" | "options" | "selecte
     }
   }
 
-  if (want && !sized) {
+  if (want?.mount && !mountShown) {
+    // No option named the mount: go by the title ("ECM Bottomless Portafilter" is E61), else ask.
+    const t = mount ? mountIn(p.title, mount) : "silent";
+    if (t === "other" || (!sized && sizeIn(p.title, want) === "other")) return { ok: false, select: [], order: [], refetch: false };
+    const label = mount ? MOUNT_LABEL[mount] : "";
+    order.unshift(
+      t === "match"
+        ? { name: "Fits", label, kind: "fit", why: want.why }
+        : { name: "Mount", label, kind: "open", why: mount ? `make sure it's the ${label} version` : "make sure it fits your machine's group" },
+    );
+  } else if (want && !sized) {
     // No size option: a one-size listing. Its title must not name a different size
     // ("58mm Dosing Funnel" for a 54 mm machine); otherwise say which size to choose.
     const t = sizeIn(p.title, want);

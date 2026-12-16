@@ -1,4 +1,6 @@
 import type { EquipmentItem, EquipmentType } from "../../types/equipment.ts";
+import { SIZES_OF } from "./filters.ts";
+import { guessMount } from "./mounts.ts";
 import { accessories, brewers, findSpec, grinders, kettles, machines, scales, type SpecEntry } from "./specs.ts";
 import type {
   AnySpec,
@@ -7,10 +9,12 @@ import type {
   BrewerSpec,
   EspressoCapability,
   FilterFit,
+  FilterSize,
   GrinderSpec,
   KettleSpec,
   MachineSpec,
   Owned,
+  PortafilterFamily,
   ScaleSpec,
   Setup,
 } from "./types.ts";
@@ -20,7 +24,7 @@ import type {
  * critical dimensions (non-pressurized 58 mm basket) so we never recommend something that won't work.
  */
 const DEFAULTS = {
-  machine: { kind: "espresso-machine", format: "portafilter", alsoBrews: false, basketType: "non-pressurized", basketSize: 58, portafilter: "other", builtInGrinder: false, steamWand: "manual", class: "entry", flowControl: false, dripTray: "standard", includedTamper: "yes" } satisfies MachineSpec,
+  machine: { kind: "espresso-machine", format: "portafilter", alsoBrews: false, basketType: "non-pressurized", basketSize: 58, portafilter: "unknown", builtInGrinder: false, steamWand: "manual", class: "entry", flowControl: false, dripTray: "standard", includedTamper: "yes" } satisfies MachineSpec,
   grinder: { kind: "grinder", burr: "conical", burrMm: 40, adjustment: "stepped", espresso: "entry", filter: "ok", switchFriendly: true, singleDose: false, retention: "medium", power: "home", heightCm: 35 } satisfies GrinderSpec,
   scale: { kind: "scale", widthMm: 130, fastResponse: false, timer: true, autoTimer: false, waterResistant: false, bluetooth: false } satisfies ScaleSpec,
   brewer: { kind: "brewer", builtInGrinder: false, method: "pour-over", needsGooseneck: true, maxBrewMl: 500, filter: "unknown" } satisfies BrewerSpec,
@@ -62,18 +66,21 @@ export function buildSetup(items: EquipmentItem[]): Setup {
       if (d.basketType) ((s.basketType = d.basketType as BasketType), set.push("basket type"));
       if (d.basketSize) {
         const size = Number(d.basketSize) as BasketSize;
-        if (size !== s.basketSize) s.portafilter = "other"; // custom size: don't assume a mount family
+        if (size !== s.basketSize) s.portafilter = "unknown"; // custom size: don't assume a mount family
         s.basketSize = size;
         set.push("basket size");
       }
+      if (d.portafilter) ((s.portafilter = d.portafilter as PortafilterFamily), set.push("portafilter mount"));
       if (d.builtInGrinder) ((s.builtInGrinder = d.builtInGrinder === "yes"), set.push("built-in grinder"));
       if (d.format) {
         s.format = d.format as MachineSpec["format"];
         if (s.format === "super-automatic") (s.builtInGrinder = true), (s.includedTamper = "none");
         set.push("machine type");
       }
+      // A machine we don't recognise: guess the mount from the brand (Rocket → E61), shown as assumed.
+      if (s.portafilter === "unknown" && s.format === "portafilter") s.portafilter = guessMount(mi.brand, mi.model, s.basketSize) ?? "unknown";
       return set;
-    }, ["basket type", "basket size"]);
+    }, ["basket type", "basket size", "portafilter mount"]);
   }
 
   const gi = first("grinder");
@@ -97,7 +104,13 @@ export function buildSetup(items: EquipmentItem[]): Setup {
         s.needsGooseneck = s.method === "pour-over";
         set.push("brew method");
       }
-      if (d.filter) ((s.filter = d.filter as FilterFit), set.push("filter type"));
+      if (d.filter) {
+        s.filter = d.filter as FilterFit;
+        set.push("filter type");
+        // A size kept from another filter type doesn't apply.
+        if (s.filterSize && !SIZES_OF[s.filter]?.includes(s.filterSize)) s.filterSize = undefined;
+      }
+      if (d.filterSize && SIZES_OF[s.filter]?.includes(d.filterSize as FilterSize)) ((s.filterSize = d.filterSize as FilterSize), set.push("filter size"));
       if (d.builtInGrinder) ((s.builtInGrinder = d.builtInGrinder === "yes"), set.push("built-in grinder"));
       return set;
     }, ["brew method", "filter type"]);
@@ -120,6 +133,19 @@ export function lookupSpec(type: EquipmentType, brand: string, model: string, ex
   const table: Partial<Record<EquipmentType, SpecEntry[]>> = { "espresso-machine": machines, grinder: grinders, scale: scales, brewer: brewers, kettle: kettles, accessory: accessories };
   const entries = table[type];
   return entries ? findSpec(entries, brand, model, extra)?.spec : undefined;
+}
+
+/**
+ * The models we know for a type, for the equipment form's suggestions: brand and model, sorted.
+ * Picking one means we recognise it; people can still type anything.
+ */
+export function knownModels(type: EquipmentType): Array<{ brand: string; model: string }> {
+  const table: Partial<Record<EquipmentType, SpecEntry[]>> = { "espresso-machine": machines, grinder: grinders, scale: scales, brewer: brewers, kettle: kettles, accessory: accessories };
+  const seen = new Set<string>();
+  return (table[type] ?? [])
+    .map((e) => ({ brand: e.brand, model: e.model }))
+    .filter((e) => !seen.has(`${e.brand}|${e.model}`) && seen.add(`${e.brand}|${e.model}`))
+    .sort((a, b) => a.brand.localeCompare(b.brand) || a.model.localeCompare(b.model));
 }
 
 /** The spec database entry (brand, model, spec) a product name matches, if any. */

@@ -5,6 +5,8 @@ import { detectType } from "../src/lib/detectType.ts";
 import { CURRENCY } from "./catalog.ts";
 import { market } from "../audit/market-reference.ts";
 import { compact, locate, same, siblingWord, tokens } from "../src/lib/sameProduct.ts";
+import { assessTrust } from "../src/lib/storeTrust.ts";
+import { totalPrice } from "../src/lib/market.ts";
 
 /**
  * Is a catalog listing really the curated product, or a part, a sibling model, a rental…?
@@ -108,8 +110,18 @@ const MIN_BATCH_BREWER_USD = 60;
  * When the market reference knows the model's typical price, that comes first, with a wider band
  * (pack sizes and sales vary): under 45% or over 250% of it is dropped ("Hario Switch $121" at a
  * reseller when it sells for about $45; "Ninja Luxe Café $205" when it's about $500).
+ *
+ * Then every store is judged (lib/storeTrust.ts): suspect stores are dropped; less-known stores and
+ * unusually low prices are kept but tagged, so they're never the default or "lowest price".
  */
 export function listingsFor(brand: string, model: string, type: EquipmentType, all: CatalogProduct[]): CatalogProduct[] {
+  const ref = referencePrice(type, brand, model);
+  const usd = (p: CatalogProduct) => (p.price?.currency === CURRENCY ? totalPrice(p) : NaN);
+  return assessTrust(priceChecked(brand, model, type, all), usd, ref, brand).filter((p) => p.trust !== "suspect");
+}
+
+/** The listings that really are this product, before stores are judged (for the audit). */
+export function priceChecked(brand: string, model: string, type: EquipmentType, all: CatalogProduct[]): CatalogProduct[] {
   const batch = (findSpec(allSpecs, brand, model)?.spec as { method?: string } | undefined)?.method === "batch";
   const kept: CatalogProduct[] = [];
   const ref = referencePrice(type, brand, model);
@@ -131,7 +143,7 @@ export function listingsFor(brand: string, model: string, type: EquipmentType, a
 }
 
 /** The market reference's typical US price for this model, if it has one. */
-function referencePrice(type: EquipmentType, brand: string, model: string): number | undefined {
+export function referencePrice(type: EquipmentType, brand: string, model: string): number | undefined {
   const b = compact(brand), m = compact(model);
   return market.find((r) => r.type === type && compact(r.brand) === b && compact(r.model) === m)?.priceUsd;
 }

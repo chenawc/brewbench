@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Check, ChevronDown, ShieldCheck, ShoppingBag, Ruler } from "lucide-react";
 import type { Kit, KitItem } from "@/types/kits";
+import { trustCaution } from "@/lib/storeTrust";
 import { looksForeign } from "@/lib/market";
 import { cartId, type CartItem } from "@/types/cart";
 import { useCart } from "@/hooks/useCart";
@@ -232,7 +233,7 @@ function StoreLine({ item }: { item: KitItem }) {
   if (!store) return null;
   const n = item.stores ?? 1;
   // Refurbished or from abroad only when no US store has it new, so it isn't "the lowest" of anything.
-  const caveat = item.product.condition?.toLowerCase() ?? (looksForeign(item.product) ? "ships from abroad" : undefined);
+  const caveat = item.product.condition?.toLowerCase() ?? (looksForeign(item.product) ? "ships from abroad" : undefined) ?? trustCaution(item.product);
   return (
     <span className="mt-0.5 block text-xs text-roast">
       <span className="font-medium text-espresso">{store}</span>

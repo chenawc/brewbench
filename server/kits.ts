@@ -509,6 +509,17 @@ export async function getCustomKit(style: KitStyle, setup: Setup, ownedTypes: Eq
     }
     best ??= loose;
   }
+  // No main gear to buy (all owned, or the machine does the job): start from the most useful accessory
+  // that fits the budget; step 2 then adds the rest.
+  if (!cheapest) {
+    for (const r of EXTRA_PRIORITY) {
+      const plan: Plan = { caps: {}, separate: false, extras: [r], upgrades: false };
+      const kit = await build(plan);
+      if (!kit) continue;
+      if (!cheapest || kit.total.amount < cheapest.kit.total.amount) cheapest = { kit, plan };
+      if (!best && kit.total.amount <= budget) best = { kit, plan };
+    }
+  }
   if (!cheapest) return { budget, kit: null, overBudget: false };
 
   let chosen: Built = best ?? cheapest;

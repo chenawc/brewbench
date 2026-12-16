@@ -15,8 +15,8 @@ const HOUR = 60 * 60 * 1000;
 type Listing = Omit<CatalogProduct, "matchScore">;
 
 // Shopify: prices change, but not by the minute, so one search per product per day.
-// v8: cached per provider, unscored (scoring happens on every call).
-const shopifyCache = createDiskCache<Listing[]>("server/.cache/shopify.json", 24 * HOUR);
+// v9: cached per provider, unscored (scoring happens on every call), with each store's web address.
+const shopifyCache = createDiskCache<Listing[]>("server/.cache/shopify-v9.json", 24 * HOUR);
 // Channel3: a search costs a credit, so remember which of its products are this model for a day…
 const channel3Search = createDiskCache<string[]>("server/.cache/channel3-search.json", 24 * HOUR);
 // …and refresh their offers (free) every few hours: Channel3's buy links and prices go stale.

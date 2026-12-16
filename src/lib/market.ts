@@ -36,6 +36,9 @@ const GENERIC_TLDS = new Set(["com", "net", "org", "co", "us", "shop", "store", 
 const FOREIGN_WORDS =
   /\b(canada|australia|aus|new zealand|nz|uk|united kingdom|england|london|scotland|ireland|europe|eu|netherlands|nederland|germany|deutschland|france|paris|italia|italy|espana|spain|belgium|sweden|norway|denmark|finland|switzerland|austria|singapore|sg|hong kong|japan|kyoto|tokyo|korea|india|uae|dubai|south africa|mexico)\b/;
 
+// Company forms used abroad, in a store's name: "Loewen META trading GmbH", "ROCKET MILANO S.R.L.".
+const FOREIGN_COMPANY = /\bgmbh\b|\bs\.r\.l\b|\bs\.p\.a\b|\bb\.v\.|\bpty\.? ltd\b|\b(?:srl|spa|sarl|kft)\.?\s*$/i;
+
 /**
  * Does this store look like it's based outside the US? A country-code domain (.ca, .com.au, .co.uk) or a
  * country in the store's name, or a listing written in Chinese, Japanese and the like. Shopify shows foreign stores in US dollars to US shoppers, so currency alone
@@ -56,7 +59,7 @@ export function looksForeign(p: Seller): boolean {
   const tld = host.split(".").pop() ?? "";
   if (tld && !GENERIC_TLDS.has(tld)) return true; // .ca, .au, .uk, .be, .paris, .kyoto…
   const words = `${p.seller ?? ""} ${host.replace(/\./g, " ")}`.toLowerCase();
-  return FOREIGN_WORDS.test(words);
+  return FOREIGN_WORDS.test(words) || FOREIGN_COMPANY.test(p.seller ?? "");
 }
 
 /**

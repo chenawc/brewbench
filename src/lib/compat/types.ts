@@ -17,9 +17,16 @@ export type PortafilterFamily =
   | "gaggia"
   | "breville-54"
   | "breville-58"
+  /** De'Longhi Dedica and other 51 mm three-ear De'Longhi machines (not the La Specialista). */
   | "delonghi-51"
+  /** De'Longhi La Specialista (EC9xxx): 51 mm, its own three-ear mount. */
+  | "delonghi-specialista"
+  /** Profitec Go and Move: take Profitec's own portafilters, not third-party E61 ones. */
   | "profitec-go"
-  | "other";
+  /** A mount we know, with no third-party portafilters we can recommend. */
+  | "other"
+  /** We weren't told and couldn't tell: check before ordering, don't rule it out. */
+  | "unknown";
 
 export interface MachineSpec {
   kind: "espresso-machine";
@@ -40,6 +47,11 @@ export interface MachineSpec {
   flowControl: boolean;
   /** compact trays need a small scale (≈ ≤ 110 mm wide). */
   dripTray: "compact" | "standard";
+  /**
+   * Room from the drip tray to the spout, in mm, when it's tight (≈ under 90 mm): a scale plus a cup
+   * must fit under it. Unset = enough room for a scale and an espresso cup.
+   */
+  cupRoomMm?: number;
   /**
    * The tamper in the box: plastic or metal when we know, "yes" when one comes but its material isn't
    * confirmed, "built-in" when the machine tamps for you (Breville Oracle). See compat/included.ts.
@@ -77,10 +89,20 @@ export interface ScaleSpec {
   autoTimer: boolean;
   waterResistant: boolean;
   bluetooth: boolean;
+  /** Approximate thickness: it eats into the room under an espresso machine's spout. */
+  heightMm?: number;
+  /** Most it can weigh, in grams. */
+  maxG?: number;
 }
 
 /** Which paper filter a brewer takes. "none" = no paper (metal or built-in); "unknown" = not sure. */
 export type FilterFit = "v60" | "kalita-185" | "chemex" | "aeropress" | "basket" | "none" | "unknown";
+/**
+ * The paper size within a filter type: V60 "01" | "02" | "03"; Kalita Wave "155" | "185" (FilterFit
+ * "kalita-185" means any Kalita Wave); Chemex "6-cup" (6 cups and larger) | "3-cup"; drip machines
+ * "basket" (8–12 cup flat-bottom) | "cone-4". See compat/filters.ts.
+ */
+export type FilterSize = "01" | "02" | "03" | "155" | "185" | "6-cup" | "3-cup" | "basket" | "cone-4";
 
 export interface BrewerSpec {
   kind: "brewer";
@@ -93,6 +115,8 @@ export interface BrewerSpec {
   needsGooseneck: boolean;
   maxBrewMl: number;
   filter: FilterFit;
+  /** Which size of that paper. Unset = we don't know: the shopper checks. */
+  filterSize?: FilterSize;
   includes?: Included;
 }
 
@@ -114,8 +138,12 @@ export interface AccessorySpec {
   variantBySize?: Partial<Record<BasketSize, string>>;
   /** Portafilter mounts it fits (bottomless portafilters). */
   families?: PortafilterFamily[];
+  /** Exact variant to order per mount, e.g. { gaggia: "58 mm Gaggia" }: one diameter comes in several mounts. */
+  variantByFamily?: Partial<Record<PortafilterFamily, string>>;
   /** Filter papers: which brewer they fit. */
   filterFit?: FilterFit;
+  /** Filter papers: the sizes sold (as store variants or separate packs). Unset = one size fits all. */
+  filterSizes?: FilterSize[];
 }
 
 export type AccessoryRole = AccessorySpec["role"];
@@ -186,6 +214,13 @@ export interface Want {
   label: string;
   /** Why this one: "fits your 54 mm basket". */
   why: string;
+  /** Portafilters: the mount the store's variant (or title) must name. "unknown" = we can't check it. */
+  mount?: PortafilterFamily;
+  /**
+   * Sizes with no unit (filter papers "02", "185", "6-cup"): regex sources (case-insensitive) that name
+   * this size, and ones that name another. Strings, so a Want survives JSON.
+   */
+  named?: { match: string[]; other: string[] };
 }
 
 export interface Dimension {

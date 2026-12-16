@@ -30,13 +30,20 @@ const FOCUSES: BrewFocus[] = ["espresso", "filter", "both"];
 const TIERS: Tier[] = ["value", "mid", "premium"];
 
 /** Read a small JSON body (setups are a few KB at most). */
+/** A request the client got wrong: answered with 400, not logged as a server error. */
+class BadRequest extends Error {}
+
 async function readJson(req: IncomingMessage): Promise<any> {
   let raw = "";
   for await (const chunk of req) {
     raw += chunk;
-    if (raw.length > 32_000) throw new Error("body too large");
+    if (raw.length > 32_000) throw new BadRequest("body too large");
   }
-  return raw ? JSON.parse(raw) : undefined;
+  try {
+    return raw ? JSON.parse(raw) : undefined;
+  } catch {
+    throw new BadRequest("invalid JSON");
+  }
 }
 
 const send = (res: ServerResponse, status: number, body: unknown) => {
@@ -130,6 +137,7 @@ createServer(async (req, res) => {
 
     send(res, 404, { error: "not found" });
   } catch (e) {
+    if (e instanceof BadRequest) return send(res, 400, { error: e.message });
     console.error(e);
     send(res, 500, { error: "server error" });
   }

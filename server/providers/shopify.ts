@@ -38,7 +38,8 @@ interface ShopifyProduct {
     url?: string;
     /** This variant's choice for each option. */
     options?: Array<{ name?: string; label?: string }>;
-    seller?: { name?: string };
+    /** The store: name, its own web address (url) and Shopify's internal one (domain). */
+    seller?: { name?: string; url?: string; domain?: string };
     price?: Money;
     availability?: { available?: boolean };
     /** Present when the store publishes delivery options for the buyer's country (search context). */
@@ -75,6 +76,8 @@ function variantFields(v: Variant | undefined, fallback?: Money) {
     price: price ? major(price) : undefined,
     url: v?.url,
     seller: sellerName(v?.seller?.name, v?.url), // "Coffee Stage 咖啡舞台" → "Coffee Stage"
+    domain: hostOf(v?.seller?.url) ?? hostOf(v?.url),
+    shopDomain: v?.seller?.domain?.toLowerCase(),
     ...(v?.availability?.available === false ? { available: false } : {}),
     ...shipping(v),
     selected: variantOptions(v),
@@ -183,6 +186,15 @@ async function getVariantOnce(productId: string, select: OptionChoice[], signal:
   // Only a variant that really carries every chosen option counts.
   const v = variants.find((v) => select.every((s) => v.options?.some((o) => o.name === s.name && o.label === s.label)));
   return v ? variantFields(v) : undefined;
+}
+
+/** "https://www.clivecoffee.com/x" → "clivecoffee.com". */
+function hostOf(url?: string): string | undefined {
+  try {
+    return url ? new URL(url).hostname.toLowerCase().replace(/^www\./, "") : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Catalog descriptions arrive as HTML; keep readable text, capped so stored items stay small. */

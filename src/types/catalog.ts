@@ -13,8 +13,22 @@ export interface CatalogProduct {
   /** Product page URL, used exactly as the provider returned it. */
   url?: string;
   seller?: string;
-  /** The store's own domain, when url is a redirect through the catalog (Channel3's buy links). */
+  /**
+   * The store's own web address ("clivecoffee.com"), its identity: names can be wrong or shared, the
+   * address isn't. From the catalog's store record (Shopify) or the offer (Channel3, whose url is a redirect).
+   */
   domain?: string;
+  /** Shopify's internal address for the store ("clivecoffee.myshopify.com"); a random one is a weak warning sign. */
+  shopDomain?: string;
+  /**
+   * How much to trust the store, from signals in the listing (see lib/storeTrust.ts):
+   * known: as normal; less-known: shown, but never the default or "lowest price"; suspect: hidden.
+   */
+  trust?: "known" | "less-known" | "suspect";
+  /** Why a store isn't "known", in plain words ("no reviews", "store name doesn't match its address"). */
+  trustWhy?: string[];
+  /** Priced well below what known stores charge: shown, but never the default or "lowest price". */
+  priceFlag?: "unusually-low";
   category?: string;
   /** Extra photos (after imageUrl), for checking it's the right item. */
   images?: string[];

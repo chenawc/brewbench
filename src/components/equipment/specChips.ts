@@ -1,3 +1,5 @@
+import { FILTER_SIZE_LABEL } from "@/lib/compat/filters";
+import { MOUNT_LABEL } from "@/lib/compat/mounts";
 import type { AnySpec } from "@/lib/compat/types";
 
 /** Short spec labels shown on an equipment card, e.g. ["58 mm", "Single-wall"]. */
@@ -8,7 +10,7 @@ export function specChips(spec: AnySpec): string[] {
       return [
         `${spec.basketSize} mm`,
         spec.basketType === "both" ? "Both basket types" : spec.basketType === "pressurized" ? "Pressurized" : "Single-wall",
-        ...(spec.portafilter === "e61" ? ["E61 group"] : []),
+        ...(spec.portafilter === "e61" ? ["E61 group"] : !["other", "unknown"].includes(spec.portafilter) && !spec.portafilter.startsWith("breville") ? [`${MOUNT_LABEL[spec.portafilter]} mount`] : []),
         ...(spec.builtInGrinder ? ["Built-in grinder"] : []),
         ...(spec.alsoBrews ? ["Also brews drip"] : []),
       ];
@@ -23,7 +25,7 @@ export function specChips(spec: AnySpec): string[] {
     case "brewer":
       return [
         { "pour-over": "Pour-over", immersion: "Immersion", batch: "Drip machine" }[spec.method],
-        ...(spec.filter !== "unknown" && spec.filter !== "none" ? [`${spec.filter.toUpperCase()} filters`] : []),
+        ...(spec.filter !== "unknown" && spec.filter !== "none" ? [`${spec.filter.toUpperCase()} filters${spec.filterSize ? ` · ${FILTER_SIZE_LABEL[spec.filterSize]}` : ""}`] : []),
         ...(spec.builtInGrinder ? [`Built-in ${spec.grinderType ?? "burr"} grinder`] : []),
       ];
     case "scale":

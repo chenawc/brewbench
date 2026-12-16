@@ -1,4 +1,5 @@
 import { wantFromLabel } from "../variants.ts";
+import { MOUNT_LABEL } from "./mounts.ts";
 import type {
   AccessorySpec,
   AnySpec,
@@ -16,6 +17,7 @@ import type {
   Setup,
 } from "./types.ts";
 import { inTheBox, inTheBoxSentence, tamperNoun } from "./included.ts";
+import { FILTER_SIZE_LABEL, SIZES_OF, filterWant } from "./filters.ts";
 
 /**
  * Compatibility rules between what the user owns and a candidate pick.
@@ -36,6 +38,27 @@ const chk = (id: string, label: string, critical: boolean, status: CheckStatus, 
 });
 
 const COMPACT_TRAY_MAX_MM = 110;
+/** The shortest espresso cups are about 55–60 mm tall. */
+const CUP_MM = 55;
+/** Room under the spout left after the scale: a cup needs this much; less fits only a short cup. */
+const ROOM_OK_MM = 65;
+/** A hand grinder holds about this much coffee per load. */
+const HAND_GRINDER_G = 35;
+
+/**
+ * Room under the spout for a cup once the scale is on the drip tray. undefined = we don't know, or
+ * there's plenty. Shared by the scale picks and the machine picks.
+ */
+function cupRoom(m: MachineSpec, sc: ScaleSpec, mName: string, scName: string): Check | undefined {
+  if (m.cupRoomMm === undefined || sc.heightMm === undefined) return undefined;
+  const left = m.cupRoomMm - sc.heightMm;
+  const where = `with ${scName} (about ${sc.heightMm} mm thick) on ${mName}'s drip tray`;
+  return left < CUP_MM
+    ? chk("cup-room", "Room for a cup", true, "fail", `Too tall: ${where}, about ${left} mm is left for a cup, less than an espresso cup needs.`)
+    : left < ROOM_OK_MM
+      ? chk("cup-room", "Room for a cup", true, "warn", `Tight: ${where}, about ${left} mm is left for a cup, so only a short espresso cup fits.`)
+      : chk("cup-room", "Room for a cup", true, "pass", `Leaves about ${left} mm under the spout for your cup.`);
+}
 const CABINET_SAFE_CM = 40; // ~45 cm under-cabinet clearance, minus room to lift a lid or hopper
 
 const basketWords = (m: MachineSpec) =>
@@ -124,11 +147,14 @@ function grinderChecks(g: GrinderSpec, s: Setup, focus: Focus, splurges: string[
 
   // 5. Grind range: espresso and filter from one grinder?
   const brewsFilter = filterGear;
-  const brewsEspresso = !!m || (focus === "espresso" && !s.machine);
+  // Espresso to grind for: their portafilter machine, or one they'll buy (no machine yet, not filter-only).
+  const brewsEspresso = !!m || (focus !== "filter" && !s.machine);
   if (brewsFilter && brewsEspresso) {
     out.push(
       g.filter === "none"
         ? chk("range", "Espresso + filter", true, "warn", "Espresso only: you'd need a second grinder for filter coffee.")
+        : g.espresso === "none"
+          ? chk("range", "Espresso + filter", true, "warn", "Filter only: you'd need a second grinder for espresso.")
         : !g.switchFriendly
           ? chk("range", "Espresso + filter", true, "warn", "Does filter too, but switching back loses your espresso setting.")
           : chk("range", "Espresso + filter", true, "pass", `Switches between espresso and ${g.filter === "excellent" ? "excellent " : ""}filter without losing your place.`),
@@ -140,6 +166,15 @@ function grinderChecks(g: GrinderSpec, s: Setup, focus: Focus, splurges: string[
         : chk("filter-quality", "Filter grind", true, "pass", g.filter === "excellent" ? "Excellent, even filter grinds for clear, sweet cups." : "Good, even grinds for filter coffee."),
     );
     if (g.filter === "excellent") splurges.push("Top-tier filter clarity");
+  }
+
+  // Minor: a grind-into-portafilter holder is often sized for 58 mm.
+  if (m && g.power !== "manual" && m.basketSize !== 58 && s.machine?.spec.format !== "super-automatic") {
+    out.push(chk("holder", "Portafilter holder", false, "info", `If you grind straight into the portafilter, check its holder takes your ${mName}'s ${m.basketSize} mm portafilter; a dosing cup works with any.`));
+  }
+  // Minor: a hand grinder holds one small load; a big brew means grinding twice.
+  if (g.power === "manual" && s.brewer && !s.brewer.spec.builtInGrinder && s.brewer.spec.maxBrewMl / 16 > HAND_GRINDER_G + 5) {
+    out.push(chk("load", "Grinds per brew", false, "warn", `Holds about ${HAND_GRINDER_G} g of beans: a full ${s.brewer.name} brew (about ${Math.round(s.brewer.spec.maxBrewMl / 16)} g) takes two loads.`));
   }
 
   // 6. Burr geometry: a taste choice, not a compatibility rule.
@@ -255,6 +290,9 @@ function machineChecks(m: MachineSpec, s: Setup, focus: Focus, splurges: string[
         ? chk("scale-fit", "Your scale", false, "warn", `Your ${s.scale.name} (${w} mm) may not fit on this compact drip tray.`)
         : chk("scale-fit", "Your scale", false, "pass", `Your ${s.scale.name} fits on the drip tray.`),
     );
+    // Not critical here: you can buy the machine and use a thinner scale or take the tray out.
+    const room = cupRoom(m, s.scale.spec, "this machine", `your ${s.scale.name}`);
+    if (room && room.status !== "pass") out.push({ ...room, critical: false });
   }
 
   out.push(chk("steam", "Milk", false, "info", m.steamWand === "auto" ? "Automatic milk frothing: easy lattes at the press of a button." : m.steamWand === "manual" ? "Manual steam wand: full control over milk texture." : "No steam wand: espresso only."));
@@ -282,11 +320,19 @@ function scaleChecks(sc: ScaleSpec, s: Setup, focus: Focus, splurges: string[]):
         : // A scale that won't sit under the cup can't do its job for espresso, so this rules it out.
           chk("tray-fit", "Fits drip tray", true, "fail", `${sc.widthMm} mm wide: too big for your ${s.machine!.name}'s ${m.dripTray} drip tray (≈ ${max} mm max).`),
     );
+    const room = cupRoom(m, sc, `your ${s.machine!.name}`, "this scale");
+    if (room) out.push(room);
     out.push(
       sc.fastResponse
         ? chk("response", "Shot timing", true, "pass", "Updates fast enough to track a shot as it pours.")
         : chk("response", "Shot timing", true, "warn", "Slow to update: fine for pour-over, laggy for espresso."),
     );
+  }
+  const b = s.brewer;
+  if (b && b.spec.method !== "batch" && sc.maxG !== undefined) {
+    // Brewer, carafe and water together: a full Chemex is about 1.5 kg.
+    const load = b.spec.maxBrewMl + 600;
+    if (load > sc.maxG) out.push(chk("capacity", "Weighs enough", false, "warn", `Weighs up to ${sc.maxG / 1000} kg; a full ${b.name} brew with its carafe is about ${(load / 1000).toFixed(1)} kg.`));
   }
   if (s.brewer || focus === "filter") {
     out.push(
@@ -458,13 +504,14 @@ function accessoryChecks(a: AccessorySpec, s: Setup, focus: Focus, _splurges: st
 
   if (m && a.sizes?.length) {
     if (a.sizes.includes(m.basketSize)) {
-      const size = a.variantBySize?.[m.basketSize];
-      fit.variant = size ? `Order the ${size} size` : undefined;
+      // Portafilters: one diameter comes in several mounts, so name the mount's variant when we know it.
+      const size = (a.role === "portafilter" ? a.variantByFamily?.[m.portafilter] : undefined) ?? a.variantBySize?.[m.basketSize];
+      fit.variant = size ? `Order the ${size} ${a.role === "portafilter" ? "version" : "size"}` : undefined;
       fit.want = size ? wantFromLabel(size, `fits your ${m.basketSize} mm basket`) : undefined;
       out.push(
         sizeAssumed
           ? chk("size", "Basket size", true, "warn", `We assumed a ${m.basketSize} mm basket; check your machine before ordering.`)
-          : chk("size", "Basket size", true, "pass", `Fits your ${m.basketSize} mm basket${fit.variant ? `: ${fit.variant.toLowerCase()}` : ""}.`),
+          : chk("size", "Basket size", true, "pass", `Fits your ${m.basketSize} mm basket${fit.variant && a.role !== "portafilter" ? `: ${fit.variant.toLowerCase()}` : ""}.`),
       );
     } else {
       out.push(chk("size", "Basket size", true, "fail", `Not made for ${m.basketSize} mm baskets.`));
@@ -472,10 +519,64 @@ function accessoryChecks(a: AccessorySpec, s: Setup, focus: Focus, _splurges: st
   }
 
   if (m && a.role === "portafilter") {
+    const fam = m.portafilter;
+    const label = MOUNT_LABEL[fam];
+    const guessed = !!s.machine?.assumed.includes("portafilter mount");
+    // The store's variant (or title) must name this mount; see planOrder in lib/variants.ts.
+    const size = `${m.basketSize} mm`;
+    fit.want = { ...(fit.want ?? wantFromLabel(size, `fits your ${size} basket`)), mount: fam };
+    if (fam === "unknown") {
+      out.push(
+        // Only multi-brand portafilters (sold in many mounts) are worth suggesting blind.
+        (a.families?.length ?? 0) > 2
+          ? chk("mount", "Portafilter mount", true, "warn", `We don't know which mount your ${mName} has: choose your machine's version on the store's page, or tell us the mount in your equipment.`)
+          : chk("mount", "Portafilter mount", true, "fail", `Made only for ${(a.families ?? []).map((f) => MOUNT_LABEL[f]).join(" and ")} groups. Tell us your ${mName}'s mount and we'll check.`),
+      );
+    } else if (!a.families?.includes(fam)) {
+      out.push(
+        guessed
+          ? chk("mount", "Portafilter mount", true, "fail", `Probably doesn't fit: we assumed your ${mName} has a${/^[aeiou]/i.test(label) ? "n" : ""} ${label} group. Tell us the mount in your equipment if that's wrong.`)
+          : chk("mount", "Portafilter mount", true, "fail", fam === "other" ? `Your ${mName} takes its own portafilter; this one isn't made for it.` : `Not made for your ${mName}'s ${label} group.`),
+      );
+    } else {
+
+      out.push(
+        guessed
+          ? chk("mount", "Portafilter mount", true, "warn", `We assumed your ${mName} has a${/^[aeiou]/i.test(label) ? "n" : ""} ${label} group: check before ordering.`)
+          : chk("mount", "Portafilter mount", true, "pass", fit.variant ? `Fits your ${mName}: ${fit.variant[0].toLowerCase()}${fit.variant.slice(1)}.` : `Fits your ${mName}'s ${label} group.`),
+      );
+    }
+  }
+
+  // A bottomless portafilter needs a single-wall basket, and a single-wall basket needs an espresso grinder.
+  if (m && a.role === "portafilter" && m.format === "portafilter") {
+    const g = s.grinder;
+    const fine = g?.spec.espresso === "entry" || g?.spec.espresso === "precise";
+    const only = m.basketType === "pressurized";
+    if (g && !fine && !m.builtInGrinder) {
+      out.push(chk("single-wall", "Single-wall basket", true, "fail", `Needs a single-wall basket and a grinder that grinds fine enough for it; your ${g.name} can't.`));
+    } else if (only) {
+      out.push(
+        chk("single-wall", "Single-wall basket", true, "warn",
+          `Your ${mName} comes with pressurized baskets only. Use this with a single-wall ${m.basketSize} mm basket (most come with one; check the listing)${g ? "" : " and an espresso grinder"}.`),
+      );
+    } else if (!g && !m.builtInGrinder) {
+      out.push(chk("single-wall", "Single-wall basket", false, "info", "Use it with a single-wall basket and an espresso grinder: a bottomless portafilter shows every flaw in the grind."));
+    }
+  }
+
+  // Minor: things that rarely stop it working, but are worth knowing before buying.
+  if (m && a.role === "funnel") {
+    out.push(chk("rim", "Fit on the portafilter", false, "info", `Check it sits inside the basket rim rather than around the portafilter, or it may catch on your ${mName}'s portafilter ears.`));
+  }
+  if (m && a.role === "puck-screen") {
+    out.push(chk("headroom", "Room above the coffee", false, "info", "Adds about 1.7 mm on top of the coffee: if it touches the shower screen, use a gram or so less coffee."));
+  }
+  if (m && a.role === "basket" && a.sizes?.includes(m.basketSize)) {
     out.push(
-      a.families?.includes(m.portafilter)
-        ? chk("mount", "Portafilter mount", true, "pass", `Fits your ${mName}'s group (${m.portafilter === "e61" ? "E61" : m.portafilter}).`)
-        : chk("mount", "Portafilter mount", true, "fail", `Doesn't fit your ${mName}'s portafilter mount.`),
+      (m.portafilter === "breville-54" || m.portafilter === "breville-58") && !/breville/i.test(fit.variant ?? "")
+        ? chk("depth", "Basket depth", false, "warn", `Breville portafilters take Breville-style baskets: make sure this is the version made for your ${mName}, and that its dose suits your portafilter's depth.`)
+        : chk("depth", "Basket depth", false, "info", "Deeper, higher-dose baskets (20 g and up) can sit low in some portafilters: the 18 g size fits nearly all."),
     );
   }
 
@@ -522,15 +623,28 @@ function accessoryChecks(a: AccessorySpec, s: Setup, focus: Focus, _splurges: st
 
   if (a.role === "filters") {
     const b = s.brewer;
-    out.push(
-      !b
-        ? chk("filter-fit", "Filter fit", true, "warn", `For ${a.filterFit?.toUpperCase()} brewers.`)
-        : b.spec.filter === a.filterFit
-          ? chk("filter-fit", "Filter fit", true, "pass", `The right paper for your ${b.name}.`)
-          : b.spec.filter === "unknown"
-            ? chk("filter-fit", "Filter fit", true, "warn", `Check your ${b.name} takes these.`)
-            : chk("filter-fit", "Filter fit", true, "fail", `Doesn't fit your ${b.name}.`),
-    );
+    const sold = a.filterSizes ?? [];
+    const names = sold.map((z) => FILTER_SIZE_LABEL[z].replace(/^size | size$| \(.*\)/g, ""));
+    const soldWords = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
+    if (!b) {
+      out.push(chk("filter-fit", "Filter fit", true, "warn", `For ${a.filterFit?.toUpperCase()} brewers${sold.length > 1 ? `, in ${soldWords}: choose your dripper's size` : ""}.`));
+    } else if (b.spec.filter === "unknown") {
+      out.push(chk("filter-fit", "Filter fit", true, "warn", `Check your ${b.name} takes these.`));
+    } else if (b.spec.filter !== a.filterFit) {
+      out.push(chk("filter-fit", "Filter fit", true, "fail", `Doesn't fit your ${b.name}.`));
+    } else if (!sold.length || !SIZES_OF[b.spec.filter]) {
+      out.push(chk("filter-fit", "Filter fit", true, "pass", `The right paper for your ${b.name}.`));
+    } else if (!b.spec.filterSize) {
+      // Right type, size unknown: the shopper picks it on the store's page.
+      out.push(chk("filter-fit", "Filter size", true, "warn", `The right type for your ${b.name}; it comes in ${soldWords}. Choose your dripper's size, or add it in your equipment.`));
+    } else if (!sold.includes(b.spec.filterSize)) {
+      out.push(chk("filter-fit", "Filter size", true, "fail", `Made in ${soldWords} only, and your ${b.name} takes the ${FILTER_SIZE_LABEL[b.spec.filterSize]}.`));
+    } else {
+      const label = FILTER_SIZE_LABEL[b.spec.filterSize];
+      if (sold.length > 1) fit.variant = `Order the ${label}`;
+      fit.want = filterWant(b.spec.filter, b.spec.filterSize, `fits your ${b.name}`);
+      out.push(chk("filter-fit", "Filter size", true, "pass", `The right paper for your ${b.name}: the ${label}.`));
+    }
   }
 
   // Anything else that came in the box (a milk jug, filter papers) makes this an upgrade, not a must.
@@ -728,10 +842,20 @@ export function summarize(type: string, s: Setup, focus: Focus): Omit<SetSummary
   if (type === "accessory") {
     headline = superAuto
       ? `Your ${s.machine!.name} is bean-to-cup with no portafilter, so only milk and storage accessories apply.`
-      : m ? `Sized for your ${m.name}'s ${m.spec.basketSize} mm basket${m.spec.portafilter === "e61" ? " and E61 group" : ""}.` : s.brewer ? `Matched to your ${s.brewer.name}.` : "Small things that make brewing easier.";
+      : m ? `Sized for your ${m.name}'s ${m.spec.basketSize} mm basket${!["other", "unknown"].includes(m.spec.portafilter) ? ` and ${MOUNT_LABEL[m.spec.portafilter]} group` : ""}.` : s.brewer ? `Matched to your ${s.brewer.name}.` : "Small things that make brewing easier.";
     if (m) {
       dims.push({ id: "size", label: "Basket diameter", critical: true, explanation: `Tampers, puck screens and funnels must match your ${m.spec.basketSize} mm basket exactly; we tell you which size to order.`, assumed: assumedNote(m, "basket size") });
-      dims.push({ id: "mount", label: "Portafilter mount", critical: true, explanation: "Bottomless portafilters must fit your machine's group (e.g. E61), not just its diameter." });
+      const fam = m.spec.portafilter;
+      dims.push({
+        id: "mount",
+        label: "Portafilter mount",
+        critical: true,
+        explanation:
+          fam === "unknown"
+            ? "Bottomless portafilters must fit your machine's group, not just its diameter. We don't know yours, so check the store lists your machine."
+            : `Bottomless portafilters must fit your ${MOUNT_LABEL[fam] === "own" ? "machine's own" : MOUNT_LABEL[fam]} group, not just its diameter; we only link the variant made for it.`,
+        assumed: fam === "unknown" || assumedNote(m, "portafilter mount"),
+      });
       dims.push({ id: "need", label: "Pressurized vs single-wall", critical: false, explanation: m.spec.basketType === "pressurized" ? "Pressurized baskets don't need precise tamping or distribution, so those tools are optional." : "Single-wall baskets reward even distribution and level tamping." , assumed: assumedNote(m, "basket type") });
       dims.push({ id: "steam", label: "Steam wand", critical: true, explanation: "Milk pitchers only make sense with a steam wand." });
     }

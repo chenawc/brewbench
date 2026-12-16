@@ -46,21 +46,21 @@ const a = (s: Omit<AccessorySpec, "kind">): AccessorySpec => ({ kind: "accessory
 
 export const machines: SpecEntry<MachineSpec>[] = [
   // Breville / Sage: 54 mm, ship with both pressurized and single-wall baskets.
-  { id: "breville-bambino-plus", brand: "Breville", model: "Bambino Plus", aliases: ["bambinoplus", "sagebambinoplus"], spec: m({ basketType: "both", basketSize: 54, portafilter: "breville-54", builtInGrinder: false, steamWand: "auto", class: "entry", flowControl: false, dripTray: "compact", includedTamper: "metal", includes: { pitcher: "good" } }) },
-  { id: "breville-bambino", brand: "Breville", model: "Bambino", aliases: ["bambino"], spec: m({ basketType: "both", basketSize: 54, portafilter: "breville-54", builtInGrinder: false, steamWand: "manual", class: "entry", flowControl: false, dripTray: "compact", includedTamper: "plastic", includes: { pitcher: "good" } }) },
+  { id: "breville-bambino-plus", brand: "Breville", model: "Bambino Plus", aliases: ["bambinoplus", "sagebambinoplus"], spec: m({ basketType: "both", basketSize: 54, portafilter: "breville-54", builtInGrinder: false, steamWand: "auto", class: "entry", flowControl: false, dripTray: "compact", cupRoomMm: 80, includedTamper: "metal", includes: { pitcher: "good" } }) },
+  { id: "breville-bambino", brand: "Breville", model: "Bambino", aliases: ["bambino"], spec: m({ basketType: "both", basketSize: 54, portafilter: "breville-54", builtInGrinder: false, steamWand: "manual", class: "entry", flowControl: false, dripTray: "compact", cupRoomMm: 80, includedTamper: "plastic", includes: { pitcher: "good" } }) },
   { id: "breville-barista-express", brand: "Breville", model: "Barista Express", aliases: ["baristaexpress", "bes870", "baristaexpressimpress", "bes876"], spec: m({ basketType: "both", basketSize: 54, portafilter: "breville-54", builtInGrinder: true, steamWand: "manual", class: "entry", flowControl: false, dripTray: "standard", includedTamper: "metal", includes: { pitcher: "good", funnel: "good" } }) },
   { id: "breville-barista-pro", brand: "Breville", model: "Barista Pro", aliases: ["baristapro", "baristamax", "bes878"], spec: m({ basketType: "both", basketSize: 54, portafilter: "breville-54", builtInGrinder: true, steamWand: "manual", class: "entry", flowControl: false, dripTray: "standard", includedTamper: "metal", includes: { pitcher: "good" } }) },
   { id: "breville-barista-touch", brand: "Breville", model: "Barista Touch", aliases: ["baristatouch", "touchimpress", "bes880", "bes881"], spec: m({ basketType: "both", basketSize: 54, portafilter: "breville-54", builtInGrinder: true, steamWand: "auto", class: "entry", flowControl: false, dripTray: "standard", includedTamper: "metal", includes: { pitcher: "good", funnel: "good" } }) },
   { id: "breville-dual-boiler", brand: "Breville", model: "Dual Boiler", aliases: ["dualboiler", "bes920", "bes900"], spec: m({ basketType: "both", basketSize: 58, portafilter: "breville-58", builtInGrinder: false, steamWand: "manual", class: "prosumer", flowControl: false, dripTray: "standard", includedTamper: "metal", includes: { pitcher: "good" } }) },
   { id: "breville-oracle", brand: "Breville", model: "Oracle", aliases: ["oracle", "oracletouch", "oraclejet"], spec: m({ basketType: "non-pressurized", basketSize: 58, portafilter: "breville-58", builtInGrinder: true, steamWand: "auto", class: "prosumer", flowControl: false, dripTray: "standard", includedTamper: "built-in", includes: { pitcher: "good" } }) },
   // Gaggia Classic Pro ships with pressurized and standard baskets.
-  { id: "gaggia-classic-pro", brand: "Gaggia", model: "Classic Pro", aliases: ["classicpro", "gaggiaclassic", "classicevo", "e24"], spec: m({ basketType: "both", basketSize: 58, portafilter: "gaggia", builtInGrinder: false, steamWand: "manual", class: "entry", flowControl: false, dripTray: "compact", includedTamper: "plastic" }) },
-  { id: "rancilio-silvia", brand: "Rancilio", model: "Silvia", aliases: ["silvia", "ranciliosilvia"], spec: m({ basketType: "non-pressurized", basketSize: 58, portafilter: "rancilio", builtInGrinder: false, steamWand: "manual", class: "prosumer", flowControl: false, dripTray: "standard", includedTamper: "metal" }) },
+  { id: "gaggia-classic-pro", brand: "Gaggia", model: "Classic Pro", aliases: ["classicpro", "gaggiaclassic", "classicevo", "e24"], spec: m({ basketType: "both", basketSize: 58, portafilter: "gaggia", builtInGrinder: false, steamWand: "manual", class: "entry", flowControl: false, dripTray: "compact", cupRoomMm: 80, includedTamper: "plastic" }) },
+  { id: "rancilio-silvia", brand: "Rancilio", model: "Silvia", aliases: ["silvia", "ranciliosilvia"], spec: m({ basketType: "non-pressurized", basketSize: 58, portafilter: "rancilio", builtInGrinder: false, steamWand: "manual", class: "prosumer", flowControl: false, dripTray: "standard", cupRoomMm: 85, includedTamper: "metal" }) },
   { id: "rancilio-silvia-pro-x", brand: "Rancilio", model: "Silvia Pro X", aliases: ["ranciliosilviaprox", "silviaprox", "silviapro"], spec: m({ basketType: "non-pressurized", basketSize: 58, portafilter: "rancilio", builtInGrinder: false, steamWand: "manual", class: "prosumer", flowControl: false, dripTray: "standard", includedTamper: "metal" }) },
   { id: "profitec-go", brand: "Profitec", model: "Go", aliases: ["profitecgo"], spec: m({ basketType: "non-pressurized", basketSize: 58, portafilter: "profitec-go", builtInGrinder: false, steamWand: "manual", class: "prosumer", flowControl: false, dripTray: "standard", includedTamper: "metal" }) },
   { id: "profitec-pro-600", brand: "Profitec", model: "Pro 600", aliases: ["pro600", "pro700", "pro500"], spec: m({ basketType: "non-pressurized", basketSize: 58, portafilter: "e61", builtInGrinder: false, steamWand: "manual", class: "prosumer", flowControl: false, dripTray: "standard", includedTamper: "metal" }) },
   // Profitec Move: dual boiler (2023). Group-head family unverified, so bottomless portafilters aren't matched to it.
-  { id: "profitec-move", brand: "Profitec", model: "Move", aliases: ["profitecmove"], spec: m({ basketType: "non-pressurized", basketSize: 58, portafilter: "other", builtInGrinder: false, steamWand: "manual", class: "prosumer", flowControl: false, dripTray: "standard", includedTamper: "metal" }) },
+  { id: "profitec-move", brand: "Profitec", model: "Move", aliases: ["profitecmove"], spec: m({ basketType: "non-pressurized", basketSize: 58, portafilter: "profitec-go", builtInGrinder: false, steamWand: "manual", class: "prosumer", flowControl: false, dripTray: "standard", includedTamper: "metal" }) },
   // Lelit Mara X ships with a basic two-piece tamper.
   { id: "lelit-mara-x", brand: "Lelit", model: "Mara X", aliases: ["marax", "mara", "pl62x"], spec: m({ basketType: "non-pressurized", basketSize: 58, portafilter: "e61", builtInGrinder: false, steamWand: "manual", class: "prosumer", flowControl: false, dripTray: "compact", includedTamper: "metal", includes: { basket: "good" } }) },
   { id: "lelit-bianca", brand: "Lelit", model: "Bianca", aliases: ["bianca", "pl162t"], spec: m({ basketType: "non-pressurized", basketSize: 58, portafilter: "e61", builtInGrinder: false, steamWand: "manual", class: "prosumer", flowControl: true, dripTray: "standard", includedTamper: "metal", includes: { portafilter: "good" } }) },
@@ -79,7 +79,7 @@ export const machines: SpecEntry<MachineSpec>[] = [
 
   // ---- Combination machines: portafilter + built-in grinder ----
   // De'Longhi La Specialista range: 51 mm, built-in conical grinder, assisted tamping.
-  { id: "delonghi-la-specialista", brand: "De'Longhi", model: "La Specialista Arte", aliases: ["laspecialista", "specialistaarte", "arteevo", "specialistamaestro", "specialistaprestigio", "specialistaopera", "specialistatouch", "ec9155", "ec9255"], spec: m({ basketType: "non-pressurized", basketSize: 51, portafilter: "delonghi-51", builtInGrinder: true, steamWand: "manual", class: "entry", flowControl: false, dripTray: "standard", includedTamper: "metal", includes: { pitcher: "good" } }) },
+  { id: "delonghi-la-specialista", brand: "De'Longhi", model: "La Specialista Arte", aliases: ["laspecialista", "specialistaarte", "arteevo", "specialistamaestro", "specialistaprestigio", "specialistaopera", "specialistatouch", "ec9155", "ec9255"], spec: m({ basketType: "non-pressurized", basketSize: 51, portafilter: "delonghi-specialista", builtInGrinder: true, steamWand: "manual", class: "entry", flowControl: false, dripTray: "standard", includedTamper: "metal", includes: { pitcher: "good" } }) },
   { id: "kitchenaid-kes6551", brand: "KitchenAid", model: "Semi-Automatic Espresso Machine with Burr Grinder", aliases: ["kes6551", "espressomachinewithburrgrinder", "espressowithgrinder"], spec: m({ basketType: "both", basketSize: 58, portafilter: "other", builtInGrinder: true, steamWand: "manual", class: "entry", flowControl: false, dripTray: "standard", includedTamper: "yes", includes: { pitcher: "good" } }) },
   { id: "smeg-egf03", brand: "Smeg", model: "EGF03", aliases: ["egf03", "espressowithgrinder"], spec: m({ basketType: "both", basketSize: 58, portafilter: "other", builtInGrinder: true, steamWand: "manual", class: "entry", flowControl: false, dripTray: "standard", includedTamper: "metal", includes: { pitcher: "good" } }) },
   { id: "calphalon-temp-iq-grinder", brand: "Calphalon", model: "Temp iQ with Grinder", aliases: ["tempiqwithgrinder", "tempiqgrinder"], spec: m({ basketType: "both", basketSize: 58, portafilter: "other", builtInGrinder: true, steamWand: "manual", class: "entry", flowControl: false, dripTray: "standard", includedTamper: "plastic", includes: { pitcher: "good" } }) },
@@ -103,7 +103,7 @@ export const machines: SpecEntry<MachineSpec>[] = [
   { id: "terra-kaffe", brand: "Terra Kaffe", model: "TK-02", aliases: ["tk02", "tk01", "terrakaffe"], spec: superAuto() },
   { id: "smeg-bcc", brand: "Smeg", model: "Bean to Cup", aliases: ["beantocup", "bcc01", "bcc02", "bcc12", "bcc13"], spec: superAuto("manual") },
 
-  { id: "delonghi-dedica", brand: "De'Longhi", model: "Dedica", aliases: ["dedica", "ec685", "ec680"], spec: m({ basketType: "pressurized", basketSize: 51, portafilter: "delonghi-51", builtInGrinder: false, steamWand: "manual", class: "entry", flowControl: false, dripTray: "compact", includedTamper: "plastic" }) },
+  { id: "delonghi-dedica", brand: "De'Longhi", model: "Dedica", aliases: ["dedica", "ec685", "ec680"], spec: m({ basketType: "pressurized", basketSize: 51, portafilter: "delonghi-51", builtInGrinder: false, steamWand: "manual", class: "entry", flowControl: false, dripTray: "compact", cupRoomMm: 75, includedTamper: "plastic" }) },
 ];
 
 export const grinders: SpecEntry<GrinderSpec>[] = [
@@ -144,34 +144,40 @@ export const grinders: SpecEntry<GrinderSpec>[] = [
 ];
 
 export const scales: SpecEntry<ScaleSpec>[] = [
-  { id: "hario-drip-scale", brand: "Hario", model: "Drip Scale", aliases: ["dripscale", "v60dripscale"], spec: sc({ widthMm: 120, fastResponse: false, timer: true, autoTimer: false, waterResistant: false, bluetooth: false }) },
-  { id: "timemore-black-mirror-basic", brand: "Timemore", model: "Black Mirror Basic", aliases: ["blackmirrorbasic", "basic2"], spec: sc({ widthMm: 125, fastResponse: true, timer: true, autoTimer: true, waterResistant: false, bluetooth: false }) },
-  { id: "timemore-black-mirror-nano", brand: "Timemore", model: "Black Mirror Nano", aliases: ["blackmirrornano", "nano"], spec: sc({ widthMm: 92, fastResponse: true, timer: true, autoTimer: true, waterResistant: false, bluetooth: false }) },
-  { id: "felicita-arc", brand: "Felicita", model: "Arc", aliases: ["felicitaarc"], spec: sc({ widthMm: 100, fastResponse: true, timer: true, autoTimer: true, waterResistant: true, bluetooth: true }) },
-  { id: "acaia-pearl", brand: "Acaia", model: "Pearl", aliases: ["pearl"], spec: sc({ widthMm: 160, fastResponse: true, timer: true, autoTimer: true, waterResistant: false, bluetooth: true }) },
-  { id: "fellow-tally-pro", brand: "Fellow", model: "Tally Pro", aliases: ["tallypro", "tally"], spec: sc({ widthMm: 150, fastResponse: false, timer: true, autoTimer: true, waterResistant: false, bluetooth: true }) },
-  { id: "acaia-lunar", brand: "Acaia", model: "Lunar", aliases: ["lunar"], spec: sc({ widthMm: 105, fastResponse: true, timer: true, autoTimer: true, waterResistant: true, bluetooth: true }) },
+  { id: "hario-drip-scale", brand: "Hario", model: "Drip Scale", aliases: ["dripscale", "v60dripscale"], spec: sc({ widthMm: 120, fastResponse: false, timer: true, autoTimer: false, waterResistant: false, bluetooth: false, heightMm: 28, maxG: 2000 }) },
+  { id: "timemore-black-mirror-basic", brand: "Timemore", model: "Black Mirror Basic", aliases: ["blackmirrorbasic", "basic2"], spec: sc({ widthMm: 125, fastResponse: true, timer: true, autoTimer: true, waterResistant: false, bluetooth: false, heightMm: 25, maxG: 2000 }) },
+  { id: "timemore-black-mirror-nano", brand: "Timemore", model: "Black Mirror Nano", aliases: ["blackmirrornano", "nano"], spec: sc({ widthMm: 92, fastResponse: true, timer: true, autoTimer: true, waterResistant: false, bluetooth: false, heightMm: 21, maxG: 2000 }) },
+  { id: "felicita-arc", brand: "Felicita", model: "Arc", aliases: ["felicitaarc"], spec: sc({ widthMm: 100, fastResponse: true, timer: true, autoTimer: true, waterResistant: true, bluetooth: true, heightMm: 15, maxG: 2000 }) },
+  { id: "acaia-pearl", brand: "Acaia", model: "Pearl", aliases: ["pearl"], spec: sc({ widthMm: 160, fastResponse: true, timer: true, autoTimer: true, waterResistant: false, bluetooth: true, heightMm: 32, maxG: 2000 }) },
+  { id: "fellow-tally-pro", brand: "Fellow", model: "Tally Pro", aliases: ["tallypro", "tally"], spec: sc({ widthMm: 150, fastResponse: false, timer: true, autoTimer: true, waterResistant: false, bluetooth: true, heightMm: 30, maxG: 2500 }) },
+  { id: "acaia-lunar", brand: "Acaia", model: "Lunar", aliases: ["lunar"], spec: sc({ widthMm: 105, fastResponse: true, timer: true, autoTimer: true, waterResistant: true, bluetooth: true, heightMm: 15, maxG: 2000 }) },
 ];
 
 export const brewers: SpecEntry<BrewerSpec>[] = [
+  // Plain "V60": the dripper is sold in 01, 02 and 03, so the size stays unknown until the user says.
   { id: "hario-v60", brand: "Hario", model: "V60", aliases: ["v60"], spec: b({ method: "pour-over", needsGooseneck: true, maxBrewMl: 500, filter: "v60" }) },
-  { id: "kalita-wave", brand: "Kalita", model: "Wave", aliases: ["kalitawave", "wave185", "wave"], spec: b({ method: "pour-over", needsGooseneck: true, maxBrewMl: 500, filter: "kalita-185" }) },
-  { id: "chemex-classic", brand: "Chemex", model: "Classic", aliases: ["chemex"], spec: b({ method: "pour-over", needsGooseneck: true, maxBrewMl: 900, filter: "chemex" }) },
+  { id: "hario-v60-01", brand: "Hario", model: "V60 01", aliases: ["v6001", "v60size01", "v601cup"], spec: b({ method: "pour-over", needsGooseneck: true, maxBrewMl: 300, filter: "v60", filterSize: "01" }) },
+  { id: "hario-v60-02", brand: "Hario", model: "V60 02", aliases: ["v6002", "v60size02"], spec: b({ method: "pour-over", needsGooseneck: true, maxBrewMl: 500, filter: "v60", filterSize: "02" }) },
+  { id: "hario-v60-03", brand: "Hario", model: "V60 03", aliases: ["v6003", "v60size03"], spec: b({ method: "pour-over", needsGooseneck: true, maxBrewMl: 750, filter: "v60", filterSize: "03" }) },
+  { id: "kalita-wave", brand: "Kalita", model: "Wave", aliases: ["kalitawave", "wave185", "wave"], spec: b({ method: "pour-over", needsGooseneck: true, maxBrewMl: 500, filter: "kalita-185", filterSize: "185" }) },
+  { id: "kalita-wave-155", brand: "Kalita", model: "Wave 155", aliases: ["wave155", "kalitawave155"], spec: b({ method: "pour-over", needsGooseneck: true, maxBrewMl: 300, filter: "kalita-185", filterSize: "155" }) },
+  { id: "chemex-classic", brand: "Chemex", model: "Classic", aliases: ["chemex", "chemex6cup", "chemex8cup", "chemex10cup"], spec: b({ method: "pour-over", needsGooseneck: true, maxBrewMl: 900, filter: "chemex", filterSize: "6-cup" }) },
+  { id: "chemex-3-cup", brand: "Chemex", model: "3-Cup", aliases: ["chemex3cup", "chemex3", "chemexthreecup"], spec: b({ method: "pour-over", needsGooseneck: true, maxBrewMl: 450, filter: "chemex", filterSize: "3-cup" }) },
   { id: "aeropress-original", brand: "AeroPress", model: "Original", aliases: ["aeropress"], spec: b({ method: "immersion", needsGooseneck: false, maxBrewMl: 250, filter: "aeropress", includes: { filters: "good" } }) },
   { id: "aeropress-go", brand: "AeroPress", model: "Go", aliases: ["aeropressgo"], spec: b({ method: "immersion", needsGooseneck: false, maxBrewMl: 240, filter: "aeropress", includes: { filters: "good" } }) },
-  { id: "origami-dripper", brand: "Origami", model: "Dripper", aliases: ["origami"], spec: b({ method: "pour-over", needsGooseneck: true, maxBrewMl: 500, filter: "v60" }) },
-  { id: "hario-switch", brand: "Hario", model: "Switch", aliases: ["switch", "v60switch", "immersionswitch"], spec: b({ method: "immersion", needsGooseneck: false, maxBrewMl: 500, filter: "v60", includes: { filters: "basic" } }) },
+  { id: "origami-dripper", brand: "Origami", model: "Dripper", aliases: ["origami"], spec: b({ method: "pour-over", needsGooseneck: true, maxBrewMl: 500, filter: "v60", filterSize: "02" }) },
+  { id: "hario-switch", brand: "Hario", model: "Switch", aliases: ["switch", "v60switch", "immersionswitch"], spec: b({ method: "immersion", needsGooseneck: false, maxBrewMl: 500, filter: "v60", filterSize: "02", includes: { filters: "basic" } }) },
   { id: "clever-dripper", brand: "Clever", model: "Dripper", aliases: ["cleverdripper", "clevercoffeedripper"], spec: b({ method: "immersion", needsGooseneck: false, maxBrewMl: 500, filter: "unknown" }) },
   { id: "fellow-stagg-x", brand: "Fellow", model: "Stagg X", aliases: ["staggx", "staggxf"], spec: b({ method: "pour-over", needsGooseneck: true, maxBrewMl: 350, filter: "unknown" }) },
   { id: "espro-p7", brand: "Espro", model: "P7", aliases: ["esprop7", "p7"], spec: b({ method: "immersion", needsGooseneck: false, maxBrewMl: 1000, filter: "none" }) },
-  { id: "oxo-brew-9-cup", brand: "OXO", model: "Brew 9 Cup", aliases: ["brew9cup", "oxo9cup", "oxobrew"], spec: b({ method: "batch", needsGooseneck: false, maxBrewMl: 1300, filter: "basket" }) },
-  { id: "oxo-brew-8-cup", brand: "OXO", model: "Brew 8 Cup", aliases: ["oxobrew8cup", "brew8cup", "oxo8cup"], spec: b({ method: "batch", needsGooseneck: false, maxBrewMl: 1200, filter: "basket" }) },
+  { id: "oxo-brew-9-cup", brand: "OXO", model: "Brew 9 Cup", aliases: ["brew9cup", "oxo9cup", "oxobrew"], spec: b({ method: "batch", needsGooseneck: false, maxBrewMl: 1300, filter: "basket", filterSize: "basket" }) },
+  { id: "oxo-brew-8-cup", brand: "OXO", model: "Brew 8 Cup", aliases: ["oxobrew8cup", "brew8cup", "oxo8cup"], spec: b({ method: "batch", needsGooseneck: false, maxBrewMl: 1200, filter: "basket", filterSize: "basket" }) },
   { id: "ratio-six", brand: "Ratio", model: "Six", aliases: ["ratiosix", "ratio6"], spec: b({ method: "batch", needsGooseneck: false, maxBrewMl: 1250, filter: "basket" }) },
   { id: "ratio-eight", brand: "Ratio", model: "Eight", aliases: ["ratioeight", "ratio8"], spec: b({ method: "batch", needsGooseneck: false, maxBrewMl: 1250, filter: "basket" }) },
-  { id: "breville-precision-brewer", brand: "Breville", model: "Precision Brewer", aliases: ["precisionbrewer", "bdc450"], spec: b({ method: "batch", needsGooseneck: false, maxBrewMl: 1800, filter: "basket" }) },
-  { id: "bonavita-8-cup", brand: "Bonavita", model: "8-Cup", aliases: ["bonavita8cup"], spec: b({ method: "batch", needsGooseneck: false, maxBrewMl: 1200, filter: "basket" }) },
-  { id: "moccamaster-kbgv-select", brand: "Moccamaster", model: "KBGV Select", aliases: ["moccamaster", "kbgv", "technivorm"], spec: b({ method: "batch", needsGooseneck: false, maxBrewMl: 1250, filter: "basket" }) },
-  { id: "moccamaster-kbt", brand: "Moccamaster", model: "KBT", aliases: ["moccamasterkbt", "technivormmoccamasterkbt", "kbt"], spec: b({ method: "batch", needsGooseneck: false, maxBrewMl: 1250, filter: "basket" }) },
+  { id: "breville-precision-brewer", brand: "Breville", model: "Precision Brewer", aliases: ["precisionbrewer", "bdc450"], spec: b({ method: "batch", needsGooseneck: false, maxBrewMl: 1800, filter: "basket", filterSize: "basket" }) },
+  { id: "bonavita-8-cup", brand: "Bonavita", model: "8-Cup", aliases: ["bonavita8cup"], spec: b({ method: "batch", needsGooseneck: false, maxBrewMl: 1200, filter: "basket", filterSize: "basket" }) },
+  { id: "moccamaster-kbgv-select", brand: "Moccamaster", model: "KBGV Select", aliases: ["moccamaster", "kbgv", "technivorm"], spec: b({ method: "batch", needsGooseneck: false, maxBrewMl: 1250, filter: "basket", filterSize: "cone-4" }) },
+  { id: "moccamaster-kbt", brand: "Moccamaster", model: "KBT", aliases: ["moccamasterkbt", "technivormmoccamasterkbt", "kbt"], spec: b({ method: "batch", needsGooseneck: false, maxBrewMl: 1250, filter: "basket", filterSize: "cone-4" }) },
   { id: "fellow-aiden", brand: "Fellow", model: "Aiden", aliases: ["aiden"], spec: b({ method: "batch", needsGooseneck: false, maxBrewMl: 1500, filter: "basket" }) },
 
   // ---- Grind-and-brew combination drip machines ----
@@ -204,19 +210,19 @@ export const accessories: SpecEntry<AccessorySpec>[] = [
   { id: "normcore-dosing-funnel", brand: "Normcore", model: "Dosing Funnel", aliases: ["dosingfunnel"], spec: a({ role: "funnel", sizes: [54, 58], variantBySize: { 54: "54 mm", 58: "58 mm" } }) },
   { id: "vst-precision-basket", brand: "VST", model: "Precision Basket", aliases: ["vst"], spec: a({ role: "basket", sizes: [58], variantBySize: { 58: "18 g, 58 mm" } }) },
   { id: "ims-precision-basket", brand: "IMS", model: "Precision Basket", aliases: ["imsprecision", "imsbasket", "ims"], spec: a({ role: "basket", sizes: [54, 58], variantBySize: { 54: "54 mm (Breville)", 58: "18 g, 58 mm" } }) },
-  { id: "normcore-bottomless-portafilter", brand: "Normcore", model: "Bottomless Portafilter", aliases: ["bottomlessportafilter", "nakedportafilter"], spec: a({ role: "portafilter", sizes: [54, 58], families: ["breville-54", "e61"], variantBySize: { 54: "54 mm Breville", 58: "58 mm E61" } }) },
+  { id: "normcore-bottomless-portafilter", brand: "Normcore", model: "Bottomless Portafilter", aliases: ["bottomlessportafilter", "nakedportafilter"], spec: a({ role: "portafilter", sizes: [51, 54, 58], families: ["breville-54", "breville-58", "e61", "gaggia", "lamarzocco", "delonghi-51"], variantByFamily: { "breville-54": "54 mm Breville", "breville-58": "58 mm Breville", e61: "58 mm E61", gaggia: "58 mm Gaggia", lamarzocco: "58 mm La Marzocco", "delonghi-51": "51 mm De'Longhi Dedica (3 ears)" } }) },
   { id: "rhino-milk-pitcher", brand: "Rhino", model: "Milk Pitcher", aliases: ["rhinopitcher"], spec: a({ role: "pitcher" }) },
   { id: "rhino-pro-milk-pitcher", brand: "Rhino", model: "Pro Milk Pitcher", aliases: ["rhinopro", "rhinopropitcher"], spec: a({ role: "pitcher" }) },
   { id: "fellow-eddy", brand: "Fellow", model: "Eddy Steaming Pitcher", aliases: ["eddy", "felloweddy"], spec: a({ role: "pitcher" }) },
   { id: "normcore-milk-pitcher", brand: "Normcore", model: "Milk Pitcher", aliases: ["normcorepitcher"], spec: a({ role: "pitcher" }) },
   { id: "fellow-atmos", brand: "Fellow", model: "Atmos", aliases: ["atmos"], spec: a({ role: "storage" }) },
   { id: "airscape-canister", brand: "Airscape", model: "Coffee Canister", aliases: ["airscape"], spec: a({ role: "storage" }) },
-  { id: "hario-v60-filters", brand: "Hario", model: "V60 Paper Filters", aliases: ["v60filters"], spec: a({ role: "filters", filterFit: "v60" }) },
-  { id: "kalita-wave-filters", brand: "Kalita", model: "Wave 185 Filters", aliases: ["wave185filters"], spec: a({ role: "filters", filterFit: "kalita-185" }) },
+  { id: "hario-v60-filters", brand: "Hario", model: "V60 Paper Filters", aliases: ["v60filters"], spec: a({ role: "filters", filterFit: "v60", filterSizes: ["01", "02", "03"] }) },
+  { id: "kalita-wave-filters", brand: "Kalita", model: "Wave 185 Filters", aliases: ["wave185filters"], spec: a({ role: "filters", filterFit: "kalita-185", filterSizes: ["185"] }) },
   // More choice per type (Dec 2026); each checked for a US store in the 58 mm size where sized.
   { id: "apexstone-tamper", brand: "Apexstone", model: "Tamper", aliases: ["apexstonetamper"], spec: a({ role: "tamper", sizes: [54, 58], variantBySize: { 54: "53 mm", 58: "58 mm" } }) },
   { id: "espro-calibrated-tamper", brand: "Espro", model: "Calibrated Tamper", aliases: ["esprotamper", "esprocalibrated"], spec: a({ role: "tamper", sizes: [54, 58], variantBySize: { 54: "53 mm", 58: "58 mm" } }) },
-  { id: "mhw-flash-tamper", brand: "MHW-3Bomber", model: "Tamper", aliases: ["mhwtamper", "flashtamper"], spec: a({ role: "tamper", sizes: [58] }) },
+  { id: "mhw-flash-tamper", brand: "MHW-3Bomber", model: "Tamper", aliases: ["mhwtamper", "flashtamper"], spec: a({ role: "tamper", sizes: [58], variantBySize: { 58: "58.35 mm" } }) },
   { id: "force-tamper", brand: "Force", model: "Tamper", aliases: ["forcetamper"], spec: a({ role: "tamper", sizes: [58], variantBySize: { 58: "58.5 mm" } }) },
   { id: "mhw-wdt", brand: "MHW-3Bomber", model: "WDT Tool", aliases: ["mhwwdt", "lightningwdt"], spec: a({ role: "distribution" }) },
   { id: "ikape-wdt", brand: "IKAPE", model: "WDT Tool", aliases: ["ikapewdt", "flyingsaucer"], spec: a({ role: "distribution" }) },
@@ -233,18 +239,20 @@ export const accessories: SpecEntry<AccessorySpec>[] = [
   { id: "pesado-precision-basket", brand: "Pesado", model: "Precision Basket", aliases: ["pesadobasket"], spec: a({ role: "basket", sizes: [58], variantBySize: { 58: "58 mm" } }) },
   { id: "eb-lab-basket", brand: "E&B Lab", model: "Basket", aliases: ["eblab", "eandblab"], spec: a({ role: "basket", sizes: [58], variantBySize: { 58: "58 mm" } }) },
   { id: "ikape-precision-basket", brand: "IKAPE", model: "Precision Basket", aliases: ["ikapebasket"], spec: a({ role: "basket", sizes: [54, 58], variantBySize: { 54: "54 mm", 58: "58 mm" } }) },
-  { id: "ikape-bottomless-portafilter", brand: "IKAPE", model: "Bottomless Portafilter", aliases: ["ikapeportafilter"], spec: a({ role: "portafilter", sizes: [54, 58], families: ["breville-54", "e61"], variantBySize: { 54: "54 mm", 58: "58 mm" } }) },
+  { id: "ikape-bottomless-portafilter", brand: "IKAPE", model: "Bottomless Portafilter", aliases: ["ikapeportafilter"], spec: a({ role: "portafilter", sizes: [51, 54, 58], families: ["breville-54", "e61", "gaggia", "lamarzocco", "delonghi-51", "delonghi-specialista"], variantByFamily: { "breville-54": "54 mm Breville", e61: "58 mm E61", gaggia: "58 mm Gaggia", lamarzocco: "58 mm La Marzocco", "delonghi-51": "51 mm De'Longhi Dedica (3 ears)", "delonghi-specialista": "51 mm De'Longhi La Specialista" } }) },
   { id: "ecm-bottomless-portafilter", brand: "ECM", model: "Bottomless Portafilter", aliases: ["ecmportafilter"], spec: a({ role: "portafilter", sizes: [58], families: ["e61"] }) },
   { id: "rocket-bottomless-portafilter", brand: "Rocket", model: "Bottomless Portafilter", aliases: ["rocketportafilter"], spec: a({ role: "portafilter", sizes: [58], families: ["e61"] }) },
-  { id: "profitec-bottomless-portafilter", brand: "Profitec", model: "Bottomless Portafilter", aliases: ["profitecportafilter"], spec: a({ role: "portafilter", sizes: [58], families: ["e61"] }) },
-  { id: "breville-bottomless-portafilter", brand: "Breville", model: "Bottomless Portafilter", aliases: ["brevillebottomless", "brevilleportafilter"], spec: a({ role: "portafilter", sizes: [54], families: ["breville-54"], variantBySize: { 54: "54 mm" } }) },
+  { id: "profitec-bottomless-portafilter", brand: "Profitec", model: "Bottomless Portafilter", aliases: ["profitecportafilter"], spec: a({ role: "portafilter", sizes: [58], families: ["e61", "profitec-go"] }) },
+  { id: "rancilio-bottomless-portafilter", brand: "Rancilio", model: "Bottomless Portafilter", aliases: ["ranciliobottomless", "rancilioportafilter"], spec: a({ role: "portafilter", sizes: [58], families: ["rancilio"] }) },
+  { id: "la-marzocco-bottomless-portafilter", brand: "La Marzocco", model: "Bottomless Portafilter", aliases: ["lamarzoccobottomless", "lamarzoccoportafilter"], spec: a({ role: "portafilter", sizes: [58], families: ["lamarzocco"] }) },
+  { id: "breville-bottomless-portafilter", brand: "Breville", model: "Bottomless Portafilter", aliases: ["brevillebottomless", "brevilleportafilter"], spec: a({ role: "portafilter", sizes: [54, 58], families: ["breville-54", "breville-58"], variantByFamily: { "breville-54": "54 mm", "breville-58": "58 mm" } }) },
   { id: "coffee-gator-canister", brand: "Coffee Gator", model: "Canister", aliases: ["coffeegator"], spec: a({ role: "storage" }) },
   { id: "miir-coffee-canister", brand: "MiiR", model: "Coffee Canister", aliases: ["miir", "miircanister"], spec: a({ role: "storage" }) },
   { id: "veken-coffee-canister", brand: "Veken", model: "Coffee Canister", aliases: ["veken"], spec: a({ role: "storage" }) },
-  { id: "cafec-abaca-v60", brand: "CAFEC", model: "Abaca V60 Filters", aliases: ["cafecabaca", "abaca"], spec: a({ role: "filters", filterFit: "v60" }) },
-  { id: "hario-v60-tabbed", brand: "Hario", model: "V60 Tabbed Filters", aliases: ["v60tabbed"], spec: a({ role: "filters", filterFit: "v60" }) },
-  { id: "cafec-t90", brand: "CAFEC", model: "T-90 Filters", aliases: ["cafect90", "t90"], spec: a({ role: "filters", filterFit: "v60" }) },
-  { id: "chemex-natural", brand: "Chemex", model: "Natural Filters", aliases: ["chemexnatural"], spec: a({ role: "filters", filterFit: "chemex" }) },
+  { id: "cafec-abaca-v60", brand: "CAFEC", model: "Abaca V60 Filters", aliases: ["cafecabaca", "abaca"], spec: a({ role: "filters", filterFit: "v60", filterSizes: ["01", "02"] }) },
+  { id: "hario-v60-tabbed", brand: "Hario", model: "V60 Tabbed Filters", aliases: ["v60tabbed"], spec: a({ role: "filters", filterFit: "v60", filterSizes: ["01", "02"] }) },
+  { id: "cafec-t90", brand: "CAFEC", model: "T-90 Filters", aliases: ["cafect90", "t90"], spec: a({ role: "filters", filterFit: "v60", filterSizes: ["01", "02"] }) },
+  { id: "chemex-natural", brand: "Chemex", model: "Natural Filters", aliases: ["chemexnatural"], spec: a({ role: "filters", filterFit: "chemex", filterSizes: ["6-cup", "3-cup"] }) },
   { id: "aeropress-filters", brand: "AeroPress", model: "Paper Filters", aliases: ["aeropressfilters", "microfilters"], spec: a({ role: "filters", filterFit: "aeropress" }) },
   // Knock boxes and barista towels (Dec 2026), each checked for a US store.
   { id: "dreamfarm-grindenstein", brand: "Dreamfarm", model: "Grindenstein", aliases: ["grindenstein"], spec: a({ role: "knock-box" }) },
@@ -254,7 +262,7 @@ export const accessories: SpecEntry<AccessorySpec>[] = [
   { id: "normcore-barista-towel", brand: "Normcore", model: "Barista Towel", aliases: ["normcoretowel"], spec: a({ role: "towel" }) },
   { id: "rhino-barista-cloth", brand: "Rhino", model: "Barista Cloth", aliases: ["rhinocloth", "rhinotowel"], spec: a({ role: "towel" }) },
   { id: "mhw-barista-towel", brand: "MHW-3Bomber", model: "Barista Towel", aliases: ["mhwtowel"], spec: a({ role: "towel" }) },
-  { id: "chemex-bonded-filters", brand: "Chemex", model: "Bonded Filters", aliases: ["chemexfilters"], spec: a({ role: "filters", filterFit: "chemex" }) },
+  { id: "chemex-bonded-filters", brand: "Chemex", model: "Bonded Filters", aliases: ["chemexfilters"], spec: a({ role: "filters", filterFit: "chemex", filterSizes: ["6-cup", "3-cup"] }) },
 ];
 
 export const allSpecs: SpecEntry[] = [...machines, ...grinders, ...scales, ...brewers, ...kettles, ...accessories];

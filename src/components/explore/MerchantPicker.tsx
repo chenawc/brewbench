@@ -5,6 +5,7 @@ import { productKey } from "@/components/equipment/ProductMatches";
 import { formatPrice } from "@/lib/format";
 import { looksForeign } from "@/lib/market";
 import { lowestOffer, storeCount } from "@/lib/offers";
+import { trustCaution } from "@/lib/storeTrust";
 import { cn } from "@/lib/cn";
 
 interface Props {
@@ -57,6 +58,7 @@ export function MerchantPicker({ offers, chosen, onChoose, name }: Props) {
               const on = key === chosenKey;
               const isBest = o === best && offers.length > 1;
               const ship = shippingLabel(o);
+              const caution = trustCaution(o);
               return (
                 <li key={key}>
                   <button
@@ -87,6 +89,14 @@ export function MerchantPicker({ offers, chosen, onChoose, name }: Props) {
                         {isBest && <span className="whitespace-nowrap rounded-full bg-sage/15 px-2 py-0.5 text-[11px] font-medium text-[#4d6649] dark:text-sage">Best price</span>}
                         {o.condition && <span className="whitespace-nowrap rounded-full bg-honey/25 px-2 py-0.5 text-[11px] font-medium text-[#7a5a12] dark:text-honey">{o.condition}</span>}
                         {looksForeign(o) && <span className="whitespace-nowrap rounded-full bg-oat px-2 py-0.5 text-[11px] font-medium text-roast">Ships from abroad</span>}
+                        {caution && (
+                          <span
+                            className="whitespace-nowrap rounded-full bg-honey/25 px-2 py-0.5 text-[11px] font-medium text-[#7a5a12] dark:text-honey"
+                            title={o.trustWhy?.length ? `Why: ${o.trustWhy.join(", ")}` : undefined}
+                          >
+                            {caution[0].toUpperCase() + caution.slice(1)}
+                          </span>
+                        )}
                       </span>
                     </span>
                   </button>
@@ -94,7 +104,7 @@ export function MerchantPicker({ offers, chosen, onChoose, name }: Props) {
               );
             })}
           </ul>
-          <p className="mt-1.5 px-1 text-xs text-roast">Stores that ship to the US. Best price includes shipping where the store lists it. Stores abroad may add import fees, and their electrical gear may be built for 230 V.</p>
+          <p className="mt-1.5 px-1 text-xs text-roast">Stores that ship to the US. Best price includes shipping where the store lists it. Stores abroad may add import fees, and their electrical gear may be built for 230 V. Less-known stores and unusually low prices are never our best price: check the listing before buying.</p>
         </div>
       )}
     </div>

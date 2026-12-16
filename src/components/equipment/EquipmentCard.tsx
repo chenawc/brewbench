@@ -88,7 +88,7 @@ export function EquipmentCard({ item, onRemove, onEdit }: { item: EquipmentItem;
           >
             <SlidersHorizontal size={14} className="mt-0.5 shrink-0 text-[#7a5a12] dark:text-honey" aria-hidden />
             <span>
-              We don't know this model yet. <span className="font-semibold underline">Add its {owned.assumed.join(" and ")}</span> for
+              We don't know this model yet. <span className="font-semibold underline">Add its {listOf(owned.assumed)}</span> for
               better-matched picks.
             </span>
           </button>
@@ -116,3 +116,6 @@ export function EquipmentCard({ item, onRemove, onEdit }: { item: EquipmentItem;
     </Card>
   );
 }
+
+/** "basket type, basket size and portafilter mount" */
+const listOf = (a: string[]) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`);

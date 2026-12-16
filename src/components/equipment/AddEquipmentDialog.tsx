@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { SIZES_OF } from "@/lib/compat/filters";
+import type { FilterFit, FilterSize } from "@/lib/compat/types";
 import { Database, Sparkles, X } from "lucide-react";
 import { Button, Chip } from "@/components/ui";
 import { equipmentTypeById, equipmentTypes } from "@/data/equipmentTypes";
@@ -7,8 +9,9 @@ import type { EquipmentItem, EquipmentType } from "@/types/equipment";
 import type { CatalogProduct } from "@/types/catalog";
 import { detectType } from "@/lib/detectType";
 import { detailFields, detailsFromSpec } from "@/data/detailFields";
-import { lookupSpec } from "@/lib/compat/resolve";
+import { knownModels, lookupSpec } from "@/lib/compat/resolve";
 import { cn } from "@/lib/cn";
+import { SuggestField } from "./SuggestField";
 import { ProductMatches, productKey } from "./ProductMatches";
 
 interface Props {
@@ -57,13 +60,32 @@ export function AddEquipmentDialog({ open, onClose, onSave, initial }: Props) {
   const results = keep && !found.some((p) => productKey(p) === selected) ? [keep, ...found] : found;
   const chosen = results.find((p) => productKey(p) === selected);
 
+  // Suggestions from the models we know (a dropdown on each field); free text still works.
+  const knownList = knownModels(type);
+  const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const brandOptions = [...new Set(knownList.map((k) => k.brand))];
+  const brandMatch = brandOptions.find((b) => fold(b) === fold(brand));
+  // A brand we know narrows the models; otherwise list them all, each with its brand.
+  const modelOptions = brandMatch ? knownList.filter((k) => k.brand === brandMatch) : knownList;
+  const onModel = (value: string) => {
+    setModel(value);
+    // Picked a model before the brand: fill the brand in when only one brand makes it.
+    if (!brandMatch) {
+      const makers = [...new Set(knownList.filter((k) => fold(k.model) === fold(value)).map((k) => k.brand))];
+      if (makers.length === 1) setBrand(makers[0]);
+    }
+  };
+
   // What our spec database knows about this model, to prefill the details.
   const known = detailsFromSpec(lookupSpec(type, brand, model, chosen?.title ?? ""));
   const detailValue = (key: string) => details[key] ?? known[key];
-  // Bean-to-cup machines have no portafilter, so basket questions don't apply.
-  const fields = (detailFields[type] ?? []).filter(
-    (f) => !(detailValue("format") === "super-automatic" && ["basketType", "basketSize", "builtInGrinder"].includes(f.key)),
-  );
+  // Bean-to-cup machines have no portafilter, so basket questions don't apply. Filter sizes only
+  // show for a filter type that comes in sizes, and only that type's sizes.
+  const sizes = SIZES_OF[detailValue("filter") as FilterFit];
+  const fields = (detailFields[type] ?? [])
+    .filter((f) => !(detailValue("format") === "super-automatic" && ["basketType", "basketSize", "builtInGrinder", "portafilter"].includes(f.key)))
+    .filter((f) => f.key !== "filterSize" || !!sizes)
+    .map((f) => (f.key === "filterSize" && sizes ? { ...f, options: f.options.filter((o) => sizes.includes(o.value as FilterSize)) } : f));
   const knowsModel = Object.keys(known).length > 0;
 
   // Load the item being edited each time the dialog opens.
@@ -206,14 +228,23 @@ export function AddEquipmentDialog({ open, onClose, onSave, initial }: Props) {
         </fieldset>
 
         <div className="grid gap-4 sm:grid-cols-[1fr_1fr_110px]">
-          <label className="block space-y-1.5">
-            <span className="text-sm font-medium">Brand</span>
-            <input className={field} value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="e.g. Breville" required />
-          </label>
-          <label className="block space-y-1.5">
-            <span className="text-sm font-medium">Model</span>
-            <input className={field} value={model} onChange={(e) => setModel(e.target.value)} placeholder="e.g. Barista Express" required />
-          </label>
+          <SuggestField
+            label="Brand"
+            className={field}
+            value={brand}
+            onChange={setBrand}
+            onBlur={() => brandMatch && brandMatch !== brand && setBrand(brandMatch)}
+            placeholder="e.g. Breville"
+            options={brandOptions.map((b) => ({ value: b }))}
+          />
+          <SuggestField
+            label="Model"
+            className={field}
+            value={model}
+            onChange={onModel}
+            placeholder="e.g. Barista Express"
+            options={modelOptions.map((k) => ({ value: k.model, hint: brandMatch ? undefined : k.brand }))}
+          />
           <label className="block space-y-1.5">
             <span className="text-sm font-medium">
               Year <span className="font-normal text-roast">(opt.)</span>

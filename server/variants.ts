@@ -53,6 +53,9 @@ async function oneListing(p: CatalogProduct, want?: Want): Promise<CatalogProduc
     shipsToBuyer: undefined,
     shippingCost: undefined,
     ...v,
+    // The store is the same: keep the name and address we settled on (lib/storeTrust.ts).
+    seller: p.seller ?? v.seller,
+    domain: p.domain ?? v.domain,
     selected: v.selected ?? plan.select,
   };
   return { ...variant, order: planOrder(variant, want).order };

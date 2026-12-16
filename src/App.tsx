@@ -1,4 +1,5 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { NotFound } from "@/pages/NotFound";
 import { Layout } from "@/components/layout/Layout";
 import { Landing } from "@/pages/Landing";
 import { Explore } from "@/pages/Explore";
@@ -23,6 +24,7 @@ export default function App() {
           <Route path="styleguide" element={<Styleguide />} />
           {/* Debug only: not linked anywhere. */}
           <Route path="inventory" element={<Inventory />} />
+          <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
     </BrowserRouter>

@@ -10,7 +10,8 @@
     "build": "tsc -b && tsc -p tsconfig.server.json && vite build",
     "preview": "vite preview",
     "start": "node --env-file-if-exists=.env server/index.ts",
-    "start:api": "node --env-file-if-exists=.env server/index.ts"
+    "start:api": "node --env-file-if-exists=.env server/index.ts",
+    "baseline": "node --env-file-if-exists=.env tests/baseline/run.ts"
   },
   "engines": {
     "node": ">=24"

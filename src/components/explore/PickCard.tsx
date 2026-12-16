@@ -10,6 +10,7 @@ import { ProductImage } from "@/components/equipment/ProductImage";
 import { formatPrice } from "@/lib/format";
 import { looksForeign } from "@/lib/market";
 import { priceStanding } from "@/lib/offers";
+import { trustCaution } from "@/lib/storeTrust";
 import { cn } from "@/lib/cn";
 import { tierLabel } from "./tiers";
 import { FitBadge, FitDetails } from "./FitDetails";
@@ -136,13 +137,16 @@ function PriceStanding({ offers, chosen }: { offers: CatalogProduct[]; chosen: C
   if (!chosen.price) return null;
   const { stores, lowest, over } = priceStanding(offers, chosen);
   const store = chosen.seller ?? "this store";
-  const extra = [chosen.condition?.toLowerCase(), looksForeign(chosen) ? "ships from abroad" : undefined].filter(Boolean);
+  const extra = [chosen.condition?.toLowerCase(), looksForeign(chosen) ? "ships from abroad" : undefined, trustCaution(chosen)].filter(Boolean);
   const tail = extra.length ? ` · ${extra.join(" · ")}` : "";
   if (stores <= 1) return <p className="text-xs text-roast">Only at <span className="font-medium text-espresso">{store}</span>{tail}</p>;
   return (
     <p className="text-xs text-roast">
       {lowest ? (
         <span className="font-medium text-[#4d6649] dark:text-sage">Lowest price of {stores} stores</span>
+      ) : over < 0.5 ? (
+        // A less-known store or an unusually low price: cheaper, but not "the lowest price".
+        <span>Compared with {stores} stores</span>
       ) : (
         <span>
           <span className="num">{formatPrice(over, chosen.price.currency)}</span> above the lowest of {stores} stores

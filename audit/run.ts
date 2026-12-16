@@ -123,6 +123,9 @@ const scenarios: Array<{ name: string; items: EquipmentItem[]; cart?: CartItem[]
   { name: "Mahlkönig X54 only", items: [own("grinder", "Mahlkönig", "X54")] },
   { name: "Baratza Encore + Hario V60 (filter)", items: [own("grinder", "Baratza", "Encore"), own("brewer", "Hario", "V60")] },
   { name: "Ninja Luxe Café (espresso + drip)", items: [own("espresso-machine", "Ninja", "Luxe Café")] },
+  { name: "De'Longhi Dedica", items: [own("espresso-machine", "De'Longhi", "Dedica")] },
+  { name: "Rancilio Silvia", items: [own("espresso-machine", "Rancilio", "Silvia")] },
+  { name: "Unknown 58 mm machine", items: [{ ...own("espresso-machine", "Acme", "Brewmaster"), details: { basketSize: "58", basketType: "non-pressurized" } }] },
 ];
 
 /* ================= REPORT ================= */
@@ -316,6 +319,16 @@ for (const sc of scenarios) {
         if (set.type === "accessory" && machine?.format === "super-automatic") {
           const role = (p.spec as AccessorySpec).role;
           if (["tamper", "distribution", "puck-screen", "funnel", "basket", "portafilter", "knock-box"].includes(role)) violations.push(`${where}: portafilter accessory for a bean-to-cup machine`);
+        }
+        // R7: bottomless portafilters must fit the machine's mount, and a portafilter sold in several
+        // mounts must name the variant to order. An unknown mount is only offered multi-mount ones.
+        if (set.type === "accessory" && machine?.format === "portafilter" && (p.spec as AccessorySpec).role === "portafilter") {
+          const a = p.spec as AccessorySpec;
+          const fam = machine.portafilter;
+          if (fam === "unknown") {
+            if ((a.families?.length ?? 0) <= 2) violations.push(`${where}: brand-only portafilter offered for an unknown mount`);
+          } else if (!a.families?.includes(fam)) violations.push(`${where}: doesn't fit the ${fam} mount`);
+          else if ((a.families?.length ?? 0) > 1 && a.variantByFamily && !a.variantByFamily[fam]) violations.push(`${where}: no ${fam} variant named`);
         }
         // R6: compact drip trays need a small scale.
         if (set.type === "scale" && machine?.dripTray === "compact" && (p.spec as ScaleSpec).widthMm > 110) {
