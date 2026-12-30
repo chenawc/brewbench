@@ -14,6 +14,7 @@ import { formatPrice } from "@/lib/format";
 import { categoryColor, categoryOrder } from "@/lib/viz";
 import type { EquipmentType } from "@/types/equipment";
 import { cn } from "@/lib/cn";
+import { track } from "@/lib/analytics";
 
 /** One kit: items with checkboxes, spend split, why it works together, add all or some to cart. */
 export function KitCard({ kit, highlight, onAdded }: { kit: Kit; highlight?: boolean; onAdded?: (count: number) => void }) {
@@ -37,6 +38,13 @@ export function KitCard({ kit, highlight, onAdded }: { kit: Kit; highlight?: boo
   );
 
   const addSelected = () => {
+    track("kit_add", {
+      kit: kit.id,
+      item_count: toAdd.length,
+      whole_kit: toAdd.length === kit.items.length ? "yes" : "no",
+      value: Math.round(selectedTotal * 100) / 100,
+      currency: kit.total.currency,
+    });
     replaces.forEach((r) => cart.remove(r.id));
     toAdd.forEach((i) => {
       const item: CartItem = {
@@ -162,7 +170,10 @@ export function KitCard({ kit, highlight, onAdded }: { kit: Kit; highlight?: boo
       <div className="mt-2 rounded-md bg-oat/60">
         <button
           type="button"
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => {
+            if (!open) track("kit_details_open", { kit: kit.id });
+            setOpen(!open);
+          }}
           aria-expanded={open}
           className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-medium"
         >

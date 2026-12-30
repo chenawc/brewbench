@@ -52,16 +52,21 @@ written separately from the app's), and the main pages and flows in headless Chr
 `tests/baseline/reports/` and exits with an error if anything is blocking. After deploying, test the live site:
 
 ```bash
-npm run baseline -- --url https://brewbench-production.up.railway.app
+npm run baseline -- --url https://brewbench.coffee
 ```
 
 Options, suites and how to add scenarios: [tests/baseline/README.md](tests/baseline/README.md). The catalog audit
 on its own: `node --env-file-if-exists=.env audit/run.ts`.
 
+## Analytics
+
+Google Analytics is on every page (the tag is in `index.html`). Every event and what it sends is listed in
+[docs/analytics.md](docs/analytics.md).
+
 ## Deploying
 
 The site is one Railway service; every push to `main` redeploys
-[brewbench-production.up.railway.app](https://brewbench-production.up.railway.app). Keys (`SHOPIFY_CLIENT_ID`,
+[brewbench.coffee](https://brewbench.coffee). Keys (`SHOPIFY_CLIENT_ID`,
 `SHOPIFY_CLIENT_SECRET`, `SHOPIFY_UCP_PROFILE_URL`, `CHANNEL3_API_KEY`) are optional and set in Railway, or in `.env`
 locally.
 

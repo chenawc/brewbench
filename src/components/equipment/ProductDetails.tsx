@@ -3,6 +3,7 @@ import { ArrowUpRight, Database, Star } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ProductGroup } from "@/lib/catalogGroups";
 import { cn } from "@/lib/cn";
+import { track } from "@/lib/analytics";
 import { ProductImage } from "./ProductImage";
 import { specChips } from "./specChips";
 import { english } from "@/lib/english";
@@ -126,6 +127,7 @@ export function ProductDetails({ group, icon }: { group: ProductGroup; icon: Luc
                   href={l.url}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => track("owned_product_click", { store: l.seller, click_location: "equipment_form" })}
                   className="flex shrink-0 items-center gap-0.5 text-xs font-medium text-crema hover:underline"
                 >
                   View <ArrowUpRight size={13} aria-hidden />

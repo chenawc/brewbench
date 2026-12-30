@@ -6,6 +6,7 @@ import { EquipmentCard } from "@/components/equipment/EquipmentCard";
 import { useEquipment } from "@/hooks/useEquipment";
 import type { EquipmentItem } from "@/types/equipment";
 import { cn } from "@/lib/cn";
+import { ownedGear, track } from "@/lib/analytics";
 import { buttonStyles } from "@/components/ui";
 import { recommend } from "@/lib/recommend";
 import { useCart } from "@/hooks/useCart";
@@ -33,11 +34,14 @@ export function MyEquipment() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<EquipmentItem | undefined>();
   const open = () => {
+    track("equipment_form_open");
     setEditing(undefined);
     setAdding(true);
   };
-  const save = (item: EquipmentItem) =>
+  const save = (item: EquipmentItem) => {
+    track(editing ? "equipment_edit" : "equipment_add", ownedGear(item));
     setItems((prev) => (prev.some((i) => i.id === item.id) ? prev.map((i) => (i.id === item.id ? item : i)) : [...prev, item]));
+  };
 
   return (
     <div className="container-page py-12 sm:py-16">
@@ -62,7 +66,10 @@ export function MyEquipment() {
             <EquipmentCard
               key={item.id}
               item={item}
-              onRemove={() => setItems((prev) => prev.filter((i) => i.id !== item.id))}
+              onRemove={() => {
+                track("equipment_remove", ownedGear(item));
+                setItems((prev) => prev.filter((i) => i.id !== item.id));
+              }}
               onEdit={() => {
                 setEditing(item);
                 setAdding(true);

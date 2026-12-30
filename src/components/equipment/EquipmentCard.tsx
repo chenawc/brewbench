@@ -8,6 +8,7 @@ import type { EquipmentItem } from "@/types/equipment";
 import { ProductImage } from "./ProductImage";
 import { specChips } from "./specChips";
 import { english, sellerName } from "@/lib/english";
+import { ownedGear, track } from "@/lib/analytics";
 
 const setupKey = { "espresso-machine": "machine", grinder: "grinder", scale: "scale", brewer: "brewer", kettle: "kettle" } as const;
 
@@ -107,6 +108,7 @@ export function EquipmentCard({ item, onRemove, onEdit }: { item: EquipmentItem;
           href={p.url}
           target="_blank"
           rel="noopener noreferrer"
+          onClick={() => track("owned_product_click", { ...ownedGear(item), store: p.seller, click_location: "my_equipment" })}
           className="mx-2 mt-auto inline-flex items-center gap-1 self-start text-sm font-medium text-crema hover:text-crema-deep"
         >
           View product{p.seller ? ` at ${sellerName(p.seller, p.url)}` : ""}

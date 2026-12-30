@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Coffee, Menu } from "lucide-react";
 import { site } from "@/config/site";
 import { CartButton } from "@/components/cart/CartButton";
+import { track } from "@/lib/analytics";
 
 export function Header({ menuOpen, onMenuClick }: { menuOpen: boolean; onMenuClick: () => void }) {
   return (
@@ -9,7 +10,10 @@ export function Header({ menuOpen, onMenuClick }: { menuOpen: boolean; onMenuCli
       <div className="container-page flex h-16 items-center gap-2">
         <button
           type="button"
-          onClick={onMenuClick}
+          onClick={() => {
+            track("menu_open");
+            onMenuClick();
+          }}
           aria-label="Open menu"
           aria-expanded={menuOpen}
           aria-controls="side-menu"

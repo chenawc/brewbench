@@ -14,7 +14,7 @@ anything **blocking** was found, so it can gate a deploy.
 Test the deployed site instead (no build, no local server; skips the build and audit suites):
 
 ```bash
-npm run baseline -- --url https://brewbench-production.up.railway.app
+npm run baseline -- --url https://brewbench.coffee
 ```
 
 Other options:

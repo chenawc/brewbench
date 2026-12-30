@@ -13,6 +13,7 @@ import { OrderOptions } from "@/components/explore/OrderOptions";
 import { buttonStyles } from "@/components/ui";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { trackStoreClick } from "@/lib/analytics";
 import { sellerName } from "@/lib/english";
 
 /** "Buy this size at NORMCOREWARES" when the link goes straight to the variant that fits. */
@@ -182,6 +183,7 @@ export function CartDrawer() {
                           href={i.product.url}
                           target="_blank"
                           rel="noopener noreferrer"
+                          onClick={() => trackStoreClick("cart", i)}
                           className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-crema hover:text-crema-deep"
                         >
                           {buyLabel(i.product, sizeIsCurrent(i.product, wants[i.id]))} <ArrowUpRight size={14} aria-hidden />

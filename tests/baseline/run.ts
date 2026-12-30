@@ -2,7 +2,7 @@
  * Baseline tests: run before a launch or a big update.
  *
  *   npm run baseline                                   # build, start the site locally, run everything
- *   npm run baseline -- --url https://brewbench-production.up.railway.app   # test a deployed site
+ *   npm run baseline -- --url https://brewbench.coffee   # test a deployed site
  *   npm run baseline -- --only scenarios --scenarios gaggia,dedica          # a subset
  *   npm run baseline -- --no-browser
  *

@@ -11,6 +11,7 @@ import { KitCard } from "@/components/kits/KitCard";
 import { Button, buttonStyles } from "@/components/ui";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { track } from "@/lib/analytics";
 
 const styleLabel: Record<KitStyle, string> = { espresso: "Espresso", filter: "Filter", both: "Both" };
 
@@ -45,6 +46,11 @@ export function Kits() {
   const [selected, setSelected] = useState<string>();
   const index = Math.max(0, all.findIndex((k) => k.id === selected));
   const current = all[index];
+
+  const pickKit = (id: string) => {
+    if (id !== current?.id) track("kit_select", { kit: id });
+    setSelected(id);
+  };
 
   const max = Math.max(1, ...all.map((k) => k.total.amount));
 
@@ -85,7 +91,10 @@ export function Kits() {
                 type="button"
                 role="radio"
                 aria-checked={active === s}
-                onClick={() => setStyle(s)}
+                onClick={() => {
+                  if (s !== active) track("brew_style_select", { option: s, click_location: "kits" });
+                  setStyle(s);
+                }}
                 className={cn(
                   "h-9 rounded-full px-4 text-sm font-medium transition-colors",
                   active === s ? "bg-milk text-espresso shadow-card" : "text-roast hover:text-espresso",
@@ -123,7 +132,10 @@ export function Kits() {
       {status === "error" && (
         <div className="flex flex-col items-center gap-3 rounded-lg bg-oat px-6 py-12 text-center">
           <p className="text-roast">We couldn't build kits just now.</p>
-          <Button variant="secondary" onClick={() => setRetry((r) => r + 1)}>
+          <Button variant="secondary" onClick={() => {
+              track("retry_click", { click_location: "kits" });
+              setRetry((r) => r + 1);
+            }}>
             <RotateCw size={16} aria-hidden /> Try again
           </Button>
         </div>
@@ -158,7 +170,7 @@ export function Kits() {
                     <button
                       type="button"
                       aria-pressed={on}
-                      onClick={() => setSelected(k.id)}
+                      onClick={() => pickKit(k.id)}
                       className={cn(
                         "group grid w-full grid-cols-[130px_1fr_auto] items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm transition-colors",
                         on ? "bg-oat" : "hover:bg-oat/60",
@@ -184,6 +196,7 @@ export function Kits() {
                 e.preventDefault();
                 const n = Math.round(Number(budgetInput.replace(/[^0-9.]/g, "")));
                 if (n >= 10 && n <= 50000) {
+                  track("kit_budget_submit", { budget: n, option: active });
                   setBudget(n);
                   setSelected("custom");
                 }
@@ -229,7 +242,7 @@ export function Kits() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setSelected(all[(index - 1 + all.length) % all.length].id)}
+                onClick={() => pickKit(all[(index - 1 + all.length) % all.length].id)}
                 aria-label="Previous kit"
                 className="grid size-11 place-items-center rounded-full bg-milk shadow-card transition-colors hover:bg-oat"
               >
@@ -237,7 +250,7 @@ export function Kits() {
               </button>
               <button
                 type="button"
-                onClick={() => setSelected(all[(index + 1) % all.length].id)}
+                onClick={() => pickKit(all[(index + 1) % all.length].id)}
                 aria-label="Next kit"
                 className="grid size-11 place-items-center rounded-full bg-milk shadow-card transition-colors hover:bg-oat"
               >

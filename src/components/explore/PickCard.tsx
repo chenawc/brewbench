@@ -12,6 +12,7 @@ import { looksForeign } from "@/lib/market";
 import { priceStanding } from "@/lib/offers";
 import { trustCaution } from "@/lib/storeTrust";
 import { cn } from "@/lib/cn";
+import { track, trackStoreClick } from "@/lib/analytics";
 import { tierLabel } from "./tiers";
 import { FitBadge, FitDetails } from "./FitDetails";
 import { MerchantPicker, shippingLabel } from "./MerchantPicker";
@@ -42,6 +43,7 @@ export function PickCard({ pick, n, icon, type, swapFor }: PickCardProps) {
   const p = picked ?? cart.items.find((i) => i.id === id)?.product ?? pick.product;
   const choose = (offer: CatalogProduct) => {
     setPicked(offer);
+    track("store_select", { store: offer.seller, product: `${pick.brand} ${pick.model}`, category: type });
     if (inCart) cart.update(id, { product: offer });
   };
   const add = () => {
@@ -91,7 +93,7 @@ export function PickCard({ pick, n, icon, type, swapFor }: PickCardProps) {
       </div>
       <div className="space-y-2.5 border-t border-foam px-1 pt-3">
         <FitBadge fit={pick.fit} />
-        <FitDetails fit={pick.fit} />
+        <FitDetails fit={pick.fit} name={`${pick.brand} ${pick.model}`} />
       </div>
       <div className="mt-auto px-1">
         {inCart ? (
@@ -115,6 +117,7 @@ export function PickCard({ pick, n, icon, type, swapFor }: PickCardProps) {
           href={p.url}
           target="_blank"
           rel="noopener noreferrer"
+          onClick={() => trackStoreClick("explore", { type, brand: pick.brand, model: pick.model, product: p })}
           className="mx-1 -mt-1 inline-flex items-center gap-1 self-start text-sm font-medium text-crema hover:text-crema-deep"
         >
           {p.seller ? `See it at ${p.seller}` : "View product"}

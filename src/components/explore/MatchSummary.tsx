@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronDown, ShieldCheck, Sparkles } from "lucide-react";
 import type { Dimension, SetSummary } from "@/lib/compat/types";
 import { cn } from "@/lib/cn";
+import { track } from "@/lib/analytics";
 
 function DimensionList({ items }: { items: Dimension[] }) {
   return (
@@ -34,7 +35,10 @@ export function MatchSummary({ summary }: { summary: SetSummary }) {
   const [showPrefs, setShowPrefs] = useState(false);
 
   return (
-    <details className="group rounded-lg bg-milk shadow-card [&_summary::-webkit-details-marker]:hidden">
+    <details
+      className="group rounded-lg bg-milk shadow-card [&_summary::-webkit-details-marker]:hidden"
+      onToggle={(e) => e.currentTarget.open && track("match_summary_open")}
+    >
       <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
         <span className="text-sm">
           <span className="font-semibold">How we matched these</span>
@@ -82,7 +86,10 @@ export function MatchSummary({ summary }: { summary: SetSummary }) {
           <section className={cn(critical.length > 0 && "border-t border-foam pt-4")}>
             <button
               type="button"
-              onClick={() => setShowPrefs((v) => !v)}
+              onClick={() => {
+                if (!showPrefs) track("preferences_open");
+                setShowPrefs(!showPrefs);
+              }}
               aria-expanded={showPrefs}
               aria-controls="match-prefs"
               className="flex w-full items-center justify-between gap-3 rounded-md text-left"

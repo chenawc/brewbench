@@ -1,4 +1,4 @@
-import { Fragment, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, PartyPopper, RotateCw, X } from "lucide-react";
 import { equipmentTypeById } from "@/data/equipmentTypes";
@@ -11,6 +11,7 @@ import { recommend } from "@/lib/recommend";
 import type { BrewFocus, Tier } from "@/types/picks";
 import { Button, buttonStyles } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { track, trackItems } from "@/lib/analytics";
 import { PickCard, PickCardSkeleton } from "./PickCard";
 import { PriceStrip } from "./PriceStrip";
 import { MatchSummary } from "./MatchSummary";
@@ -63,10 +64,32 @@ export function PickSets() {
   const box = isAccessory ? inTheBox(set.setup) : {};
   const { status, data } = usePicks(set?.type, rec.focus, tier, set?.setup ?? rec.setup, retry, role);
 
+  // One event per list of picks shown, not one per refetch (the cart changing reloads the same list).
+  const list = set && `${set.type}|${role ?? tier}|${rec.focus}`;
+  const seenList = useRef<string>(undefined);
+  const seenData = useRef<typeof data>(undefined);
+  useEffect(() => {
+    // Right after switching lists, `data` is still the old list for a moment: wait for new data.
+    if (status !== "done" || !data || !set || seenData.current === data) return;
+    seenData.current = data;
+    if (seenList.current === list) return;
+    seenList.current = list;
+    trackItems("view_item_list", data.picks.map((p) => ({ ...p, type: set.type })), {
+      item_list_id: `explore_${role ?? set.type}`,
+      item_list_name: `Explore: ${role ?? set.type}`,
+      category: set.type,
+      item_count: data.picks.length,
+    });
+  }, [status, data, list, set, role]);
+
+  const choose = (type: EquipmentType) => {
+    if (type !== set?.type) track("category_select", { category: type });
+    setSelected(type);
+  };
   const go = (i: number) => {
     const n = rec.sets.length;
     const next = (i + n) % n;
-    setSelected(rec.sets[next].type);
+    choose(rec.sets[next].type);
     tabRefs.current[next]?.focus();
   };
   const onTabKey = (e: KeyboardEvent) => {
@@ -130,7 +153,10 @@ export function PickSets() {
                   type="button"
                   role="radio"
                   aria-checked={rec.focus === f}
-                  onClick={() => setFocusChoice(f)}
+                  onClick={() => {
+                    if (f !== rec.focus) track("brew_style_select", { option: f, click_location: "explore" });
+                    setFocusChoice(f);
+                  }}
                   className={cn(
                     "h-8 rounded-full px-3 text-sm font-medium transition-colors",
                     rec.focus === f ? "bg-espresso text-cream" : "text-roast hover:text-espresso",
@@ -171,7 +197,7 @@ export function PickSets() {
                 aria-selected={active}
                 aria-controls="pick-panel"
                 tabIndex={active ? 0 : -1}
-                onClick={() => setSelected(s.type)}
+                onClick={() => choose(s.type)}
                 className={cn(
                   "flex h-11 shrink-0 items-center gap-2 rounded-full pl-3 pr-4 text-sm font-medium transition-colors duration-150",
                   active ? "bg-espresso text-cream" : "bg-milk text-espresso shadow-card hover:bg-oat",
@@ -243,7 +269,10 @@ export function PickSets() {
                     type="button"
                     role="radio"
                     aria-checked={on}
-                    onClick={() => setChosenRole(r.role)}
+                    onClick={() => {
+                      if (!on) track("accessory_select", { option: r.role });
+                      setChosenRole(r.role);
+                    }}
                     className={cn(
                       "h-9 rounded-full px-4 text-sm font-medium transition-colors duration-150",
                       on ? "bg-espresso text-cream" : "bg-milk text-espresso shadow-card hover:bg-oat",
@@ -281,7 +310,10 @@ export function PickSets() {
                   type="button"
                   role="radio"
                   aria-checked={tier === t}
-                  onClick={() => setTier(t)}
+                  onClick={() => {
+                    if (t !== tier) track("budget_select", { option: t, category: set.type });
+                    setTier(t);
+                  }}
                   className={cn(
                     "h-9 rounded-full px-4 text-sm font-medium transition-colors duration-150",
                     tier === t ? "bg-milk text-espresso shadow-card" : "text-roast hover:text-espresso",
@@ -340,7 +372,10 @@ export function PickSets() {
         {status === "error" && (
           <div className="flex flex-col items-center gap-3 rounded-lg bg-oat px-6 py-12 text-center">
             <p className="text-roast">We couldn't reach the product catalogs just now.</p>
-            <Button variant="secondary" onClick={() => setRetry((r) => r + 1)}>
+            <Button variant="secondary" onClick={() => {
+              track("retry_click", { click_location: "explore" });
+              setRetry((r) => r + 1);
+            }}>
               <RotateCw size={16} aria-hidden /> Try again
             </Button>
           </div>

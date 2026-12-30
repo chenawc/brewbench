@@ -1,11 +1,27 @@
+import { useEffect } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { videoEmbed, videosByDate } from "@/config/videos";
+import { track } from "@/lib/analytics";
 
 const published = (d: string) =>
   new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 
 /** Supplemental videos, reached from Resources in the side menu. */
 export function Videos() {
+  // The players are other sites' iframes, so we can't see "play". Clicking into one takes focus from
+  // our page, which we can see: count that once per player.
+  useEffect(() => {
+    const seen = new Set<string>();
+    const onBlur = () => {
+      const el = document.activeElement;
+      if (!(el instanceof HTMLIFrameElement) || seen.has(el.title)) return;
+      seen.add(el.title);
+      track("video_click", { video: el.title, method: "player" });
+    };
+    window.addEventListener("blur", onBlur);
+    return () => window.removeEventListener("blur", onBlur);
+  }, []);
+
   return (
     <div className="container-page space-y-10 py-12 sm:py-16">
       <header>
@@ -43,6 +59,7 @@ export function Videos() {
                   href={v.url}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => track("video_click", { video: v.title, method: "link" })}
                   className="mt-1 inline-flex items-center gap-1 text-sm text-roast hover:text-espresso"
                 >
                   Watch on {embed?.source === "youtube" ? "YouTube" : "Instagram"} <ArrowUpRight size={14} aria-hidden />

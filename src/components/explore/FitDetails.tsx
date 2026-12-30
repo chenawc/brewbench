@@ -1,6 +1,7 @@
 import { AlertTriangle, Check, Info, Ruler, Sparkles, X } from "lucide-react";
 import type { Check as CheckT, Fit } from "@/lib/compat/types";
 import { cn } from "@/lib/cn";
+import { track } from "@/lib/analytics";
 
 /**
  * Short, item-specific reasons it fits, keyed by check id: shown instead of a generic "Great fit",
@@ -71,7 +72,7 @@ function CheckRow({ c }: { c: CheckT }) {
 }
 
 /** Key compatibility checks for a pick, with the full list one tap away. */
-export function FitDetails({ fit }: { fit: Fit }) {
+export function FitDetails({ fit, name }: { fit: Fit; name: string }) {
   // Lead with what must work, then any caveats; up to three rows.
   const key = [
     ...fit.checks.filter((c) => c.critical),
@@ -96,7 +97,7 @@ export function FitDetails({ fit }: { fit: Fit }) {
         </p>
       )}
       {rest.length > 0 && (
-        <details className="group text-[13px]">
+        <details className="group text-[13px]" onToggle={(e) => e.currentTarget.open && track("fit_details_open", { product: name })}>
           <summary className="cursor-pointer list-none font-medium text-roast hover:text-espresso [&::-webkit-details-marker]:hidden">
             <span className="group-open:hidden">All {fit.checks.length} checks</span>
             <span className="hidden group-open:inline">Fewer checks</span>

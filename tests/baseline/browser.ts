@@ -97,11 +97,13 @@ export async function browserSuite(base: string, seed: { gear: object[] }) {
       if (method === "Runtime.exceptionThrown") problems.push({ kind: "script error", text: p.exceptionDetails?.exception?.description ?? p.exceptionDetails?.text, page });
       if (method === "Runtime.consoleAPICalled" && p.type === "error") problems.push({ kind: "console error", text: p.args?.map((a: any) => a.value ?? a.description).join(" "), page });
       if (method === "Network.responseReceived" && p.response.url.startsWith(origin) && p.response.status >= 400) problems.push({ kind: `HTTP ${p.response.status}`, text: p.response.url, page });
-      if (method === "Network.loadingFailed" && !p.canceled && p.type !== "Ping") problems.push({ kind: "request failed", text: `${p.errorText} (${p.type})`, page });
+      if (method === "Network.loadingFailed" && !p.canceled && !p.blockedReason && p.type !== "Ping") problems.push({ kind: "request failed", text: `${p.errorText} (${p.type})`, page });
     });
     await cdp.send("Page.enable");
     await cdp.send("Runtime.enable");
     await cdp.send("Network.enable");
+    // Test clicks must not count as real visits in Google Analytics.
+    await cdp.send("Network.setBlockedURLs", { urls: ["*://*.googletagmanager.com/*", "*://*.google-analytics.com/*"] });
 
     const evaluate = async <T>(expr: string): Promise<T> => {
       const r = await cdp.send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true });

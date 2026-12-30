@@ -7,6 +7,7 @@ import { looksForeign } from "@/lib/market";
 import { lowestOffer, storeCount } from "@/lib/offers";
 import { trustCaution } from "@/lib/storeTrust";
 import { cn } from "@/lib/cn";
+import { track } from "@/lib/analytics";
 
 interface Props {
   offers: CatalogProduct[];
@@ -41,7 +42,10 @@ export function MerchantPicker({ offers, chosen, onChoose, name }: Props) {
     <div className={cn("rounded-md text-sm", open && "bg-oat/60")}>
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          if (!open) track("compare_stores", { product: name, store_count: stores });
+          setOpen(!open);
+        }}
         aria-expanded={open}
         aria-controls={listId}
         className="flex h-9 w-full items-center justify-center gap-1.5 rounded-md border border-crema/40 bg-milk px-3 text-sm font-medium text-crema transition-colors duration-150 hover:border-crema hover:bg-crema/5"
