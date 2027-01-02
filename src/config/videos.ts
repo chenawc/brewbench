@@ -5,10 +5,19 @@ export interface Video {
   /** When the video was published, YYYY-MM-DD. The page lists newest first. */
   date: string;
   description?: string;
+  /** false when the post's author has turned off embedding: the page shows a link card, not a broken player. */
+  embeddable?: boolean;
 }
 
 /** Videos on the /videos page (sorted by date there, newest first). Add Instagram posts or reels and YouTube videos here. */
 export const videos: Video[] = [
+  {
+    url: "https://www.instagram.com/p/DhWA-KwBc4d/",
+    title: "Home espresso machine recommendations",
+    date: "2026-12-24",
+    description: "Missi Calvert's picks for home, including Breville and Ascaso machines.",
+    embeddable: false,
+  },
   {
     url: "https://www.instagram.com/p/DgWubldT4ed/",
     title: "Which coffee accessories do you actually need?",

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Play } from "lucide-react";
 import { videoEmbed, videosByDate } from "@/config/videos";
 import { track } from "@/lib/analytics";
 
@@ -32,9 +32,28 @@ export function Videos() {
       <ul className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
         {videosByDate().map((v) => {
           const embed = videoEmbed(v.url);
+          const site = embed?.source === "youtube" ? "YouTube" : "Instagram";
+          const openLink = () => track("video_click", { video: v.title, method: "link" });
           return (
             <li key={v.url} className="flex flex-col gap-3">
-              {embed && (
+              {v.embeddable === false && (
+                <a
+                  href={v.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={openLink}
+                  // The text link below goes to the same place, so keyboards and screen readers get just that one.
+                  tabIndex={-1}
+                  aria-hidden
+                  className="flex h-72 w-full max-w-[420px] flex-col items-center justify-center gap-4 rounded-xl border border-foam bg-milk text-roast hover:text-espresso sm:h-[640px]"
+                >
+                  <span className="flex size-16 items-center justify-center rounded-full bg-espresso text-milk">
+                    <Play size={26} className="ml-1" />
+                  </span>
+                  <span className="text-sm">This one plays on {site}</span>
+                </a>
+              )}
+              {embed && v.embeddable !== false && (
                 <iframe
                   src={embed.src}
                   title={v.title}
@@ -59,10 +78,10 @@ export function Videos() {
                   href={v.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => track("video_click", { video: v.title, method: "link" })}
+                  onClick={openLink}
                   className="mt-1 inline-flex items-center gap-1 text-sm text-roast hover:text-espresso"
                 >
-                  Watch on {embed?.source === "youtube" ? "YouTube" : "Instagram"} <ArrowUpRight size={14} aria-hidden />
+                  Watch on {site} <ArrowUpRight size={14} aria-hidden />
                   <span className="sr-only">(opens in a new tab)</span>
                 </a>
               </div>
