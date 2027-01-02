@@ -12,15 +12,40 @@ import { channel3Listings, getChannel3Product } from "./providers/channel3.ts";
  * pick card and cart), and its link, price and stock are the chosen variant's own.
  */
 
-// null = the store has no such variant (remembered, so we don't ask again).
-const cache = createDiskCache<VariantFields | null>("server/.cache/variants.json", 24 * 60 * 60 * 1000);
+// null = the store has no such variant (remembered, so we don't ask again). Expired answers are kept
+// for a week, only to fall back on when the store's catalog can't be reached: a variant's link lasts.
+const HOUR = 60 * 60 * 1000;
+const KEEP_MS = 7 * 24 * HOUR;
+const cache = createDiskCache<VariantFields | null>("server/.cache/variants.json", 24 * HOUR, KEEP_MS);
 // Channel3's buy links go stale sooner, and asking is free: keep its variants for 3 hours.
-const channel3Cache = createDiskCache<VariantFields | null>("server/.cache/channel3-variants.json", 3 * 60 * 60 * 1000);
-const TIMEOUT_MS = 15_000;
+const channel3Cache = createDiskCache<VariantFields | null>("server/.cache/channel3-variants.json", 3 * HOUR, KEEP_MS);
+const TIMEOUT_MS = 10_000;
+const RETRY_AFTER_MS = 500;
+
+// The same variant is often wanted by several requests at once: ask the store once.
+const asking = new Map<string, Promise<VariantFields | null>>();
+
+let failures = 0;
+/**
+ * How many lookups have failed so far. Compare before and after building a response: if it changed,
+ * a store may be missing only because of a passing error, so don't cache that response.
+ */
+export const failedLookups = () => failures;
 
 export async function withVariants(listings: CatalogProduct[], want?: Want): Promise<CatalogProduct[]> {
   const out = await Promise.all(listings.map((p) => oneListing(p, want)));
   return out.filter((p): p is CatalogProduct => p !== null);
+}
+
+/** Ask the store's catalog for this variant, once more if the first try fails. */
+async function askStore(p: CatalogProduct, select: OptionChoice[]): Promise<VariantFields | null> {
+  const ask = () => (p.source === "channel3" ? channel3Variant(p, select, AbortSignal.timeout(TIMEOUT_MS)) : getShopifyVariant(p.id, select, TIMEOUT_MS));
+  try {
+    return (await ask()) ?? null;
+  } catch {
+    await new Promise((r) => setTimeout(r, RETRY_AFTER_MS));
+    return (await ask()) ?? null;
+  }
 }
 
 async function oneListing(p: CatalogProduct, want?: Want): Promise<CatalogProduct | null> {
@@ -35,15 +60,21 @@ async function oneListing(p: CatalogProduct, want?: Want): Promise<CatalogProduc
   const key = `${p.id}|${c3 ? `${p.domain}|` : ""}${JSON.stringify(plan.select)}`;
   let v = store.get(key);
   if (v === undefined) {
+    let pending = asking.get(key);
+    if (!pending) {
+      pending = askStore(p, plan.select).finally(() => asking.delete(key));
+      asking.set(key, pending);
+    }
     try {
-      const signal = AbortSignal.timeout(TIMEOUT_MS);
-      v = (c3 ? await channel3Variant(p, plan.select, signal) : await getShopifyVariant(p.id, plan.select, signal)) ?? null;
+      v = await pending;
       store.set(key, v);
     } catch (err) {
-      // Couldn't ask: keep the listing, but say which option to choose on the store's page,
-      // since its link goes to the store's default variant.
-      console.warn(`[variants] ${p.title}: ${(err as Error).message}`);
-      return { ...p, order: order?.map((o) => (o.kind === "fit" || o.kind === "set" ? { ...o, kind: "open" as const, values: undefined } : o)) };
+      failures++;
+      // Couldn't ask. Never fall back to the listing as it came: its link opens the store's default
+      // variant, usually the wrong size. Use the last answer we had, else leave this store out for now.
+      v = store.getStale(key);
+      console.warn(`[variants] ${p.title}: ${(err as Error).message}; ${v ? "using the last known variant" : "leaving this listing out"}`);
+      if (v === undefined) return null;
     }
   }
   if (!v) return null; // the store lists the option but not this combination

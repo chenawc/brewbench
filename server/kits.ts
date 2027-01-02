@@ -7,7 +7,7 @@ import { searchCatalog } from "./catalog.ts";
 import { bestOffer, curated, offersFor, specFor, type Curated } from "./picks.ts";
 import { storeCount } from "../src/lib/offers.ts";
 import { listingsFor } from "./listingCheck.ts";
-import { withVariants } from "./variants.ts";
+import { failedLookups, withVariants } from "./variants.ts";
 import { inTheBox, listInBox, type InTheBox } from "../src/lib/compat/included.ts";
 
 /**
@@ -333,6 +333,7 @@ export async function getKits(style: KitStyle, setup: Setup, ownedTypes: Equipme
   const key = JSON.stringify([style, setup, [...ownedTypes].sort(), [...excluded].sort()]);
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.body;
+  const failedBefore = failedLookups();
 
   const { scoped, owned } = scope(style, setup, ownedTypes);
   const built: Kit[] = [];
@@ -371,7 +372,8 @@ export async function getKits(style: KitStyle, setup: Setup, ownedTypes: Equipme
 
   const basedOn = [setup.machine, setup.grinder, setup.scale, setup.brewer, setup.kettle].filter((x) => x).map((x) => x!.name);
   const body: KitsResponse = { style, kits, basedOn };
-  if (kits.length) cache.set(key, { at: Date.now(), body });
+  // A store left out by a passing error shouldn't stay out for hours.
+  if (kits.length && failedLookups() === failedBefore) cache.set(key, { at: Date.now(), body });
   return body;
 }
 
@@ -403,6 +405,7 @@ export async function getCustomKit(style: KitStyle, setup: Setup, ownedTypes: Eq
   const key = JSON.stringify([style, setup, [...ownedTypes].sort(), [...excluded].sort(), budget]);
   const hit = customCache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.body;
+  const failedBefore = failedLookups();
   const { scoped, owned } = scope(style, setup, ownedTypes);
 
   type Plan = { caps: Partial<Record<EquipmentType, number>>; separate: boolean; extras: Role[]; upgrades: boolean };
@@ -572,6 +575,6 @@ export async function getCustomKit(style: KitStyle, setup: Setup, ownedTypes: Eq
     );
   }
   const body: CustomKitResponse = { budget, kit, overBudget };
-  customCache.set(key, { at: Date.now(), body });
+  if (failedLookups() === failedBefore) customCache.set(key, { at: Date.now(), body });
   return body;
 }

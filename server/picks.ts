@@ -10,7 +10,7 @@ import { searchCatalog } from "./catalog.ts";
 import { canBuyHere, looksForeign, totalPrice } from "../src/lib/market.ts";
 import { listingsFor } from "./listingCheck.ts";
 import { defaultable, storeHost } from "../src/lib/storeTrust.ts";
-import { withVariants } from "./variants.ts";
+import { failedLookups, withVariants } from "./variants.ts";
 
 /**
  * Curated, well-regarded models per equipment type. Each is looked up live in Shopify / Channel3
@@ -324,6 +324,7 @@ export async function getPicks(type: EquipmentType, focus: BrewFocus, tier: Tier
 
   // Look up a few more than we need, since some may not be in the catalogs.
   let incomplete = false;
+  const failedBefore = failedLookups();
   const found = await Promise.all(
     candidates.slice(0, perSet + 2).map(async ({ c, fit }) => {
       const { results: raw, providers } = await searchCatalog(c.brand, c.model, undefined, 8);
@@ -349,8 +350,12 @@ export async function getPicks(type: EquipmentType, focus: BrewFocus, tier: Tier
     }),
   );
 
+  if (failedLookups() !== failedBefore) incomplete = true;
+
   const picks = found.filter((p): p is Pick => p !== null).slice(0, perSet);
   const body: PicksResponse = { type, focus, tier, picks, summary: { ...summarize(type, setup, focus), excluded } };
+  // Nothing to show only because the stores couldn't be reached: an error (with "Try again"), not "no picks".
+  if (!picks.length && incomplete) throw new Error(`no ${role ?? type} picks: catalog lookups failed`);
   if (picks.length && !incomplete) cache.set(key, { at: Date.now(), body });
   return body;
 }

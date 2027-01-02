@@ -6,14 +6,16 @@
  *   npm run baseline -- --only scenarios --scenarios gaggia,dedica          # a subset
  *   npm run baseline -- --no-browser
  *
- * Suites: build (type checks + production build), audit (catalog audit), api (endpoints, errors, the
+ * Suites: build (type checks + production build), audit (catalog audit), sizes (links when a store's
+ * catalog can't be reached), api (endpoints, errors, the
  * built site), scenarios (Explore gear picks for every equipment scenario), kits (kits and budget kits
  * for every scenario), browser (pages and main flows in headless Chrome).
  *
  * Writes tests/baseline/reports/baseline-<date-time>.md (and .json), lists what changed since the last
  * run, and exits with code 1 if anything blocking was found.
  */
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ChildProcess } from "node:child_process";
 import { recommend } from "../../src/lib/recommend.ts";
@@ -59,6 +61,19 @@ async function auditSuite() {
   const failed = r.out.split("\n").filter((l) => /\|\s*FAIL\s*\|/.test(l));
   for (const l of failed) flag("blocking", "audit", "audit.threshold", "audit/run.ts", l.replace(/\s*\|\s*/g, " | ").trim());
   if (r.code !== 0 && !failed.length) flag("blocking", "audit", "audit.crashed", "audit/run.ts", r.out.slice(-1500));
+}
+
+/* ---------------- Sizes when a store can't be reached ---------------- */
+
+async function sizesSuite() {
+  log("• sizes: links when a store's catalog can't be reached…");
+  // In a temporary folder, so its stand-in answers never reach the real caches.
+  const r = await run(process.execPath, [join(import.meta.dirname, "sizes.ts")], { cwd: mkdtempSync(join(tmpdir(), "brewbench-sizes-")), timeoutMs: 60_000 });
+  const last = r.out.trim().split("\n").at(-1) ?? "";
+  if (r.code !== 0 || !last.startsWith("{")) return flag("blocking", "sizes", "sizes.crashed", "tests/baseline/sizes.ts", r.out.slice(-1500));
+  const { checks, problems } = JSON.parse(last) as { checks: number; problems: string[] };
+  checked("sizes", checks);
+  for (const p of problems) flag("blocking", "sizes", "sizes.wrong-variant", p.split(":")[0], p);
 }
 
 /* ---------------- API and the built site ---------------- */
@@ -352,6 +367,10 @@ try {
   if (!remote && want("audit")) {
     ran.push("audit");
     await auditSuite();
+  }
+  if (!remote && want("sizes")) {
+    ran.push("sizes");
+    await sizesSuite();
   }
   const needsSite = ["api", "scenarios", "kits", "browser"].some(want);
   let base = remote ?? `http://127.0.0.1:${PORT}`;

@@ -174,10 +174,11 @@ export type VariantFields = ReturnType<typeof variantFields>;
 
 /**
  * The variant with these options (Size 53.3mm…), from the store that sells this product: its own
- * link, price, stock and shipping. Undefined when the store has no such variant.
+ * link, price, stock and shipping. Undefined when the store has no such variant. The timeout starts
+ * when the request does, so waiting in the rate-limit queue behind other lookups can't use it up.
  */
-export function getShopifyVariant(productId: string, select: OptionChoice[], signal: AbortSignal): Promise<VariantFields | undefined> {
-  return throttle(() => getVariantOnce(productId, select, signal));
+export function getShopifyVariant(productId: string, select: OptionChoice[], timeoutMs: number): Promise<VariantFields | undefined> {
+  return throttle(() => getVariantOnce(productId, select, AbortSignal.timeout(timeoutMs)));
 }
 
 async function getVariantOnce(productId: string, select: OptionChoice[], signal: AbortSignal): Promise<VariantFields | undefined> {

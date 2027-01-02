@@ -11,7 +11,7 @@ That builds the site, starts it locally (port 8790), runs every suite, stops it,
 to `tests/baseline/reports/baseline-<date-time>.md` (plus a `.json` copy). It exits with code 1 if
 anything **blocking** was found, so it can gate a deploy.
 
-Test the deployed site instead (no build, no local server; skips the build and audit suites):
+Test the deployed site instead (no build, no local server; skips the build, audit and sizes suites):
 
 ```bash
 npm run baseline -- --url https://brewbench.coffee
@@ -27,7 +27,7 @@ npm run baseline -- --only scenarios --scenarios gaggia,dedica
 npm run baseline -- --no-browser
 ```
 
-`--only` takes any of `build, audit, api, scenarios, kits, browser`. `--port` changes the local port.
+`--only` takes any of `build, audit, sizes, api, scenarios, kits, browser`. `--port` changes the local port.
 
 ## What it checks
 
@@ -35,6 +35,7 @@ npm run baseline -- --no-browser
 |---|---|
 | build | Type checks and the production build (`npm run build`). |
 | audit | The catalog audit (`audit/run.ts`): coverage of the market and quality of picks. |
+| sizes | With the network replaced by a stand-in: when a store's catalog can't be reached, tampers, puck screens, funnels, baskets, portafilters, pitchers and grinder voltages never link to the wrong version. |
 | api | Health, error handling (bad input gives 400, never 500), catalog search, the cart's variant lookup, the built site (every page, deep links, scripts) and that no file outside the site can be read. |
 | scenarios | 43 equipment setups (`scenarios.ts`): from nothing, entry and prosumer espresso, bean-to-cup and combination machines, unrecognised gear, every kind of filter brewer, both, an owned grinder deciding what else fits, and gear in the cart. For each, the exact requests Explore gear makes: every set and accessory type, plus the other budgets for the main item. |
 | kits | For each scenario, the kits the Kits page asks for, and a kit to a budget. |
